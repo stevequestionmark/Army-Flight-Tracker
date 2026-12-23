@@ -1,0 +1,1333 @@
+# Build the Army Aviation Flight Tracker PWA
+
+## 1. Project objective
+
+Build a complete, production-ready Progressive Web App (PWA) that recreates the functionality of my existing Army Aviation Flight Tracker Android application.
+
+The PWA must work on Android phones, iPhones, tablets, and desktop computers. It must be installable from a public URL and operate offline after its initial installation and resource caching.
+
+This is a new implementation, not a conversion of the Android codebase.
+
+### Project folder structure
+
+The parent project directory contains:
+
+- `AndroidApp/` — Existing Android application.
+- `FlightTrackerPWA/` — New PWA. All new application code must be created here.
+- `PROJECT_CONTEXT.md.txt` — Project-wide context and requirements.
+
+**Strict project separation:**
+
+- Treat `AndroidApp/` as a read-only functional reference.
+- Never modify, rename, reorganize, delete, or add files inside `AndroidApp/`.
+- Do not introduce dependencies between the Android and PWA projects.
+- All new source code, configuration, assets, tests, and documentation must reside inside `FlightTrackerPWA/`.
+- Do not mechanically translate Kotlin or Jetpack Compose into JavaScript. Reimplement the application using appropriate web technologies.
+- Use the Android application's latest implementation, handover documentation, and existing domain logic as references for behavior and data.
+- Explicit finalized requirements in `PROJECT_CONTEXT.md.txt` and this prompt take precedence over conflicting or outdated Android behavior.
+
+Before implementation, inspect the project context file and the existing Android assessment, handover documents, original prompt, change notes, source code, and tests. Use them to identify the latest functional behavior and preserve all applicable requirements.
+
+Do not stop after reviewing the project or creating another implementation plan. Proceed with the actual implementation.
+
+---
+
+## 2. Architecture and technology
+
+Use the following architecture:
+
+| Layer | Technology |
+|---|---|
+| Frontend | React + TypeScript (strict mode) |
+| Build system | Vite |
+| Styling | Tailwind CSS |
+| Database | Dexie.js + IndexedDB |
+| PWA/offline | vite-plugin-pwa + Workbox |
+| Icons | Lucide React |
+| PDF extraction | pdfjs-dist |
+| OCR | Tesseract.js |
+| Excel import | SheetJS (xlsx) |
+| Automated tests | Vitest |
+| UI testing | React Testing Library |
+| Database testing | fake-indexeddb |
+
+Use a clean, maintainable architecture with separation between:
+
+- UI components
+- Domain models
+- Domain calculation services
+- Database and repositories
+- Import/export services
+- Application settings
+- Automated tests
+
+Use React hooks and reactive database queries so that changes to records immediately update all relevant screens.
+
+Use TypeScript strict mode. Avoid `any` unless absolutely necessary and documented.
+
+### Local-first architecture
+
+This application must be entirely local-first.
+
+There must be:
+
+- No user accounts.
+- No login.
+- No cloud database.
+- No backend server.
+- No API server.
+- No cloud synchronization.
+- No automatic cloud backup.
+- No analytics or telemetry.
+- No tracking services.
+- No paid third-party services.
+- No runtime dependency on external APIs.
+
+All flight records, calculations, academic records, settings, imports, and backups must be processed locally on the device.
+
+Each device maintains its own independent database. There is no automatic sharing or synchronization between devices.
+
+The user can manually export a backup from one device and import it into another.
+
+### Storage protection
+
+Use IndexedDB through Dexie.js.
+
+- Request persistent browser storage using `navigator.storage.persist()` where supported.
+- Handle browsers that do not support persistent storage.
+- Clearly document that uninstalling the PWA, clearing browser/site data, or browser storage eviction can result in permanent data loss.
+- Manual JSON backups are the recovery mechanism.
+- Do not claim that ordinary browser storage provides application-level encryption.
+- Rely on the operating system and browser's standard device security.
+
+### Distribution and hosting
+
+The application must be deployable as a static website using a free hosting provider.
+
+Preferred hosting options include Cloudflare Pages or GitHub Pages.
+
+Requirements:
+
+- No paid hosting plan.
+- No paid custom domain.
+- No app store distribution.
+- No paid developer account.
+- A free provider subdomain is acceptable.
+- Hosting must serve only static application files. It must never receive flight records or other user data.
+
+The application should be usable by opening the public URL and installing it through the browser's Add to Home Screen / Install App functionality.
+
+### Offline functionality
+
+The application must operate fully offline after the initial installation and successful caching of application resources.
+
+Offline functionality must include:
+
+- Navigation between all four main sections.
+- Creating, editing, searching, filtering, and deleting flights.
+- Dashboard calculations.
+- Currency calculations.
+- Academics and checklists.
+- Settings.
+- PDF and Excel imports.
+- JSON backup and restore.
+- CSV export.
+- OCR processing.
+
+Do not depend on a CDN for application resources, fonts, icons, PDF workers, OCR workers, or OCR language data.
+
+**Important:** Include Tesseract.js worker, core, and required language data in the initial application installation/cache. OCR must be available offline without requiring the user to download additional resources later.
+
+Test the installed application on actual iOS and Android devices. Do not assume desktop browser behavior guarantees mobile PWA compatibility.
+
+---
+
+## 3. Project initialization and environment
+
+Before installing any software:
+
+1. Check whether Node.js and npm are already installed and available.
+2. Check their versions.
+3. If either is missing, explain what is required and ask for permission before installing Node.js or making system-wide changes.
+4. Do not automatically execute `winget` or install software without approval.
+
+Initialize the Vite + React + TypeScript project inside `FlightTrackerPWA/`.
+
+Install and configure the required dependencies.
+
+Set up:
+
+- `package.json`
+- `vite.config.ts`
+- `tsconfig.json`
+- `index.html`
+- PWA manifest
+- Service worker
+- Application icons
+- Tailwind configuration
+- Vitest configuration
+- ESLint or equivalent linting configuration
+
+Configure PWA installation with:
+
+- Name: Army Aviation Flight Tracker
+- Short name: Flight Tracker
+- Display: standalone
+- Theme color: `#2C3E2D`
+- Background color: `#121413`
+
+Configure service worker updates carefully. Do not silently interrupt a user who is entering or editing a flight when a new application version becomes available.
+
+Provide an update notification and let the user refresh when appropriate.
+
+---
+
+## 4. Database and data model
+
+Create a versioned Dexie.js database.
+
+Use ISO date strings (`YYYY-MM-DD`) for stored dates. Use integer tenths for flight hours and other calculations where applicable.
+
+Do not use floating-point arithmetic for flight-time calculations.
+
+Create appropriate tables for:
+
+1. Flight entries
+2. Requirement settings
+3. Application settings
+4. Currency definitions
+5. Iteration counter definitions
+6. Academic items
+7. CBAT-O items
+8. Administrative requirements
+9. OAATS items
+
+Use appropriate indexes for commonly searched and filtered fields.
+
+### Flight entry fields
+
+The flight entry model must support:
+
+- Unique ID
+- Date
+- Record type: AIRCRAFT or SIMULATOR
+- Aircraft type
+- Custom simulator name, when applicable
+- Tail number
+- Duty position
+- Mission symbol
+- Total time
+- Day time
+- Night time
+- NVG time
+- Wx time
+- Hood time
+- NVS time
+- Seat position
+- Extension status
+- Iteration counters
+- Departure
+- Destination
+- Remarks
+
+Preserve historical seat position and NVS data when changing the default aircraft profile. Hiding AH-64-specific fields must not destroy historical data.
+
+### Application settings
+
+Include:
+
+- Default aircraft
+- Birth month
+- Default duty position
+- Home airport
+- Default mission symbol
+- Theme preference
+- Grand total display scope
+
+Initial defaults should match the existing Android application's latest configuration unless this prompt specifies otherwise.
+
+### Requirement settings
+
+Requirements must be user-configurable.
+
+Include:
+
+- Semiannual total hours
+- Night minimum
+- Night tracking period
+- NVG minimum
+- H/Wx minimum
+- Separate Wx and Hood requirements where applicable
+- Annual simulator minimum
+- Semiannual simulator minimum
+- AH-64 front-seat flight minimum
+- AH-64 back-seat flight minimum
+- AH-64 front-seat simulator minimum
+- AH-64 back-seat simulator minimum
+- Warning threshold
+
+Use versioned database migrations whenever the data structure changes. Never destroy existing user data during an application update.
+
+---
+
+## 5. Aircraft, duty, mission, and flight conditions
+
+Implement the aircraft and simulator definitions from the existing Android project.
+
+### Flyable aircraft
+
+- UH-60A
+- UH-60L
+- UH-60M
+- UH-60V
+- UH-72A
+- UH-72B
+- CH-47F
+- AH-64D
+- AH-64E
+- C-12
+
+### Historical aircraft
+
+- OH-58A/C
+- TH-67A
+
+Historical aircraft should remain available where needed for historical records but should not be selectable as new flyable aircraft.
+
+### Simulator variants
+
+- 2B60L
+- 2B60M
+- 2B72A
+- 2B47F
+- 2B64D
+- 2B64E
+- 2B38
+- 2B-38/TH-67FS
+
+UH-72B and C-12 do not have an automatically mapped simulator variant. Allow a custom simulator name and ensure it is saved and restored correctly.
+
+### Duty positions
+
+- PC
+- PI
+- IP
+- SP
+- CP
+- UT
+- IE
+- MP
+- ME
+
+### Authorized mission symbols
+
+- A
+- C
+- D
+- F
+- S
+- T
+- X
+
+Preserve the mission symbol in all flight records and imports. Use the Android reference for the exact display names.
+
+### Flight conditions
+
+- DAY
+- NIGHT
+- NVG
+- WX
+- HOOD
+- NVS
+
+NVS is AH-64-specific.
+
+Conditions are mutually exclusive for a given portion of flight time. Their combined total cannot exceed the total flight time.
+
+---
+
+## 6. Flight time and requirement calculations
+
+Implement calculation services as pure TypeScript functions independent of React and the UI.
+
+Use integer tenths throughout.
+
+### Birth-month cycles
+
+Semiannual and annual requirements must use the aviator's birth-month cycle, not the calendar year.
+
+- Annual period begins the day after the birth month ends.
+- Annual period ends on the final day of the birth month.
+- Semiannual periods divide the annual cycle into two six-month periods.
+- Correctly handle year boundaries and leap years.
+- Use date-only calculations that cannot shift because of time zones or daylight-saving changes.
+
+### Default flight requirements
+
+Use these default requirements, but allow the user to edit them:
+
+| Aircraft | Semiannual total | Night | NVG |
+|---|---:|---:|---:|
+| UH-60A/L/M/V | 48.0 | 2.0 | 9.0 |
+| UH-72A/B | 48.0 | 2.0 | 9.0 |
+| CH-47F | 45.0 | 2.0 | 9.0 |
+| AH-64D/E | 70.0 | 2.0 | 9.0 |
+
+Night defaults to **Annual tracking**, but the user must be able to switch it to Semiannual tracking.
+
+H/Wx combined default: 5.0 hours semiannually where applicable.
+
+AH-64:
+
+- 15.0 hours minimum in the front seat.
+- 15.0 hours minimum in the back seat.
+- These are separate requirements.
+- Each seat's required simulator minimum is 4.5 hours.
+
+### Simulator requirements
+
+Use the following defaults:
+
+| Aircraft | Simulator requirement |
+|---|---:|
+| UH-72A | 12.0 annual |
+| UH-60A/L/M/V | 18.0 annual |
+| CH-47F | 18.0 annual |
+| AH-64D/E | 15.0 semiannual |
+
+For AH-64 simulators:
+
+- At least 4.5 hours front seat.
+- At least 4.5 hours back seat.
+
+Simulator hours can count toward semiannual total hours, subject to a maximum of 12.0 credited simulator hours.
+
+Only simulator hours flown within the active semiannual period may contribute to that period's total.
+
+Simulator time must not count toward flight currencies.
+
+Simulator time must not satisfy Night, NVG, H/Wx, or aircraft seat-flight minimums.
+
+### Extensions
+
+Extension flights:
+
+- Must remain in the permanent flight log.
+- Must not count toward the active semiannual or annual requirement totals.
+- Must not count toward active annual totals.
+- May qualify for flight currencies when otherwise eligible.
+- Must be clearly identified in the flight log.
+
+Recalculate requirements immediately whenever a flight is added, edited, or deleted.
+
+### Requirement status
+
+Display:
+
+- Green: requirement met.
+- Yellow: warning or due soon.
+- Red: expired or not current.
+
+Semiannual and annual requirements must be evaluated independently.
+
+A semiannual period may show complete even if annual requirements are incomplete, and vice versa.
+
+Overall period status must not be green until all applicable requirements for that period are met.
+
+Do not calculate overall completion based solely on total hours. Night, NVG, H/Wx, seat, and other configured requirements must also be considered.
+
+### Currency calculations
+
+Support:
+
+- Overall Flight
+- NVG
+- Hoist
+- Custom currencies
+
+Currencies can be enabled, disabled, added, edited, and removed.
+
+A currency must use either hours or iterations, not both.
+
+Support optional filters for:
+
+- Condition
+- Iteration counter
+- Aircraft
+- Duty position
+
+Default currencies:
+
+- Overall Flight: 60 days
+- NVG: 60 days and 1.0 qualifying hour
+- Hoist: 120 days and 1 iteration
+
+Default warning threshold: 15 days.
+
+Currency calculations must use aircraft flights only. Simulator entries are excluded. Extension flights may qualify.
+
+Exclude future-dated flights from currency calculations.
+
+Use integer tenths for hour-based currencies.
+
+**Currency expiration boundary:**
+
+Use a consistent inclusive lookback window for all currency types.
+
+For a lookback of L days, a qualifying activity remains inside the window through day L. The currency expires on day L+1.
+
+For example, for a 60-day currency:
+
+- Day 60: still within the valid window, with zero days remaining.
+- Day 60: Yellow warning status.
+- Day 61: Expired.
+
+For hour- and iteration-based currencies, account for the removal of older qualifying records as the lookback window advances. A currency may expire before its date limit if the remaining qualifying hours or iterations fall below the required minimum.
+
+Use the same documented boundary logic for overall, hour-based, and iteration-based currencies.
+
+Write explicit tests for the exact expiration boundary, warning threshold, and insufficient-hours/iterations cases.
+
+---
+
+## 7. Main application layout
+
+Create four main destinations:
+
+1. Dashboard
+2. Flight Log
+3. Academics
+4. Settings
+
+### Mobile
+
+- Fixed bottom navigation.
+- Respect iOS safe areas.
+- Use touch-friendly controls.
+- Avoid horizontal overflow.
+- Make dialogs and forms usable on smaller screens.
+
+### Desktop
+
+- Left navigation rail.
+- Centered content area.
+- Appropriate maximum content width.
+- Responsive tables, cards, and dialogs.
+
+Use a military aviation design language consistent with the Android application.
+
+### Theme
+
+Support:
+
+- System
+- Light
+- Dark
+
+Use the Android project's color palette as the visual reference.
+
+Primary colors:
+
+- Army Green: `#2C3E2D`
+- Army Gold: `#D4AF37`
+
+Dark background: `#121413`
+
+Use clear status colors for current, warning, expired, and complete states.
+
+Maintain good contrast and readability in both themes.
+
+---
+
+## 8. Flight Log
+
+Create a complete flight log page.
+
+### Flight list
+
+- Reverse chronological order.
+- Compact record cards.
+- Tap a card to edit.
+- Delete from within the edit dialog, with confirmation.
+- Search tail number, departure, destination, and remarks.
+- Collapsible filter panel.
+- Record count indicator.
+- Add Flight floating action button.
+- Back-to-top control when appropriate.
+
+### Filters
+
+Include:
+
+- Aircraft / Simulator
+- Mission symbol
+- Duty position
+- Record type
+- Extension status
+- Seat position when applicable
+- Start date
+- End date
+
+### Flight entry
+
+Fields:
+
+- Date
+- Aircraft
+- Record type
+- Simulator model/name where applicable
+- Tail number
+- Duty position
+- Mission symbol
+- Total time
+- Day
+- Night
+- NVG
+- Wx
+- Hood
+- NVS when applicable
+- Seat position when applicable
+- Iteration counters
+- Departure
+- Destination
+- Remarks
+- Extension checkbox
+
+Display dates as `DD MMM YYYY`.
+
+Use a date picker and permit direct typed date entry.
+
+### Simulator behavior
+
+When changing record type to Simulator:
+
+- Automatically map the aircraft to its simulator variant where one exists.
+- Use a custom simulator name for aircraft without a mapped variant.
+- Persist that custom name.
+- Do not accidentally log simulator records as aircraft flights.
+
+When switching back to Aircraft, restore the appropriate flyable aircraft selection and handle the simulator tail-number default correctly.
+
+### Validation
+
+- Total time must be greater than zero.
+- All condition values must be nonnegative.
+- Sum of condition times must not exceed total time.
+- AH-64 records require a seat position.
+- Non-AH-64 records cannot enter NVS time.
+- Iterations must be nonnegative integers.
+- Tail number is optional.
+
+Display validation errors clearly and prevent invalid records from being saved.
+
+Use integer tenths to avoid floating-point drift.
+
+---
+
+## 9. Dashboard
+
+The dashboard must present requirement status clearly without requiring the user to navigate through multiple screens.
+
+### Semiannual requirements
+
+Display:
+
+- Active semiannual date range.
+- Overall semiannual status.
+- Total semiannual hours.
+- Flight hours and credited simulator hours separately.
+- Simulator credit capped at 12.0 hours.
+- Night hours.
+- NVG hours.
+- H/Wx hours.
+- Separate Wx and Hood requirements when configured.
+- AH-64 front-seat flight hours.
+- AH-64 back-seat flight hours.
+
+Show each requirement as a row with its current value and required value.
+
+Do not use separate completion bubbles for every requirement.
+
+Do not show individual progress bars on every requirement row.
+
+### Annual requirements and simulator requirements
+
+Display the applicable annual simulator requirement and Annual Night requirement when configured.
+
+For AH-64, show:
+
+- Semiannual simulator total.
+- Front-seat simulator hours.
+- Back-seat simulator hours.
+- Annual Night separately when configured.
+
+Do not mix annual Night progress with semiannual simulator progress.
+
+Hide irrelevant sections when no requirement is configured.
+
+### Flight currencies
+
+Display a card for each enabled currency with:
+
+- Currency name.
+- Last qualifying activity date.
+- Days remaining or elapsed.
+- Lookback window.
+- Current hours or iterations where applicable.
+- Status.
+
+Use clear green, yellow, and red status indicators.
+
+### Flight Hours Summary
+
+Retain the All-Time and Duty / Mission views from the existing Android application.
+
+**All-Time:**
+
+Display summary rows for:
+
+- Total Time
+- Aircraft series
+- Day
+- Night
+- NVG
+- Wx
+- Hood
+- NVS when applicable
+
+Use these series groupings:
+
+- UH-60A/L
+- UH-60M/V
+- AH-64D/E
+- Other aircraft individually
+
+Include all logged records, including extensions, in all-time totals.
+
+**Duty / Mission:**
+
+Aggregate records across all aircraft by duty position and mission symbol.
+
+Display the authorized names for mission symbols.
+
+Keep semiannual and annual requirement summaries separate from all-time totals.
+
+---
+
+## 10. Academics
+
+Create four tabs:
+
+- APART
+- Annual
+- Admin
+- OAATS Checklist
+
+Use the Android project as the authoritative source for the exact default checklist entries, labels, ordering, and behavior.
+
+### APART
+
+Separate:
+
+**Flight Evaluations**
+- Standardization
+- Instruments
+- NVG
+- AMS
+
+**Academic Evaluations**
+- Oral Evaluation
+- Foundational Knowledge Exam
+
+Each item must support:
+
+- Completion date
+- Remarks
+- Individual reset
+
+Include Reset All APART with confirmation.
+
+**CBRN is not an APART requirement. Do not add it to APART.**
+
+### Annual Academics
+
+Include:
+
+- CBRN Flight
+- ACT-E
+- HIRTA
+- ROC-V
+- CBAT-C
+- CBAT-O checklist
+
+Use the exact labels and order shown in the existing Android application.
+
+CBAT-O behavior:
+
+- Five checklist items.
+- Collapsible checklist section, initially collapsed.
+- Automatically populate today's completion date when all items are checked if no date is already set.
+- If an item is unchecked after a completion date exists, show a discrepancy warning.
+- Allow editing checklist labels.
+- Allow editing completion date and remarks.
+- Support individual reset.
+- Reset All must reset both annual records and CBAT-O checkboxes.
+
+### Admin
+
+Include:
+
+- DD Form 2992 / Flight Physical
+- ALSE Inspection
+- Custom administrative requirements
+
+Support:
+
+- Name
+- Description
+- Completion date
+- Expiration/due date
+- Warning threshold
+- Remarks
+- Individual reset
+- Add custom requirement
+- Edit custom requirement
+- Delete custom requirement with confirmation
+
+### OAATS
+
+Implement the complete Army fiscal-year checklist.
+
+- October through September.
+- All 12 months.
+- Use all 40 default classes from the Android source.
+- Preserve the exact labels and descriptions.
+- Expandable month sections.
+- Checkbox for each class.
+- Green COMPLETE status when all items in a month are checked.
+- Add, edit, rename, and remove checklist entries.
+- Import OAATS checklist from Excel or PDF.
+- Show a concise preview and require confirmation before replacing the existing checklist.
+- Reset all checkboxes with confirmation.
+
+The OAATS checklist should persist until manually reset. Do not automatically reset it at the beginning of a new month or fiscal year.
+
+---
+
+## 11. Settings
+
+Create a comprehensive settings page.
+
+### General profile
+
+Include:
+
+- Birth month
+- Default aircraft
+- Default duty position
+- Home airport
+- Default mission symbol
+- Theme
+
+When changing default aircraft, ask whether to apply the new aircraft's default requirement values or retain existing customized values.
+
+### Requirements
+
+Allow the user to configure:
+
+- Semiannual total hours
+- Night minimum
+- Night tracking period: Annual or Semiannual
+- NVG minimum
+- H/Wx minimum
+- Separate Wx and Hood minimums when applicable
+- Simulator requirements
+- AH-64 front/back flight minimums
+- AH-64 front/back simulator minimums
+- Warning threshold
+
+Apply changes immediately after validation.
+
+### Currencies
+
+Allow the user to:
+
+- Add currencies.
+- Edit currencies.
+- Enable or disable currencies.
+- Delete custom currencies.
+- Set lookback days.
+- Set minimum hours or iterations.
+- Set warning thresholds.
+- Configure target condition.
+- Configure target iteration counter.
+- Configure target aircraft.
+- Configure target duty.
+
+### Iteration counters
+
+Allow the user to:
+
+- Add counters.
+- Enable/disable counters.
+- Rename counters.
+- Delete counters.
+
+Adding a counter should create an associated default currency when appropriate.
+
+Renaming a counter must atomically update:
+
+- Counter definition.
+- Associated currency definition.
+- Historical flight record iteration keys.
+
+Deleting a counter must not delete historical flight records.
+
+### Data management
+
+Include:
+
+- Import Flights
+- Import OAATS Checklist
+- Export CSV
+- Export JSON Backup
+- Restore JSON Backup
+- App Reset
+
+All destructive operations must have appropriate confirmation dialogs.
+
+---
+
+## 12. Flight import
+
+This is a critical feature. Implement carefully and test extensively.
+
+Support:
+
+- PDF flight logs.
+- Excel `.xlsx` files.
+- Excel `.xlsm` files.
+
+### Expected source columns
+
+The source flight log uses:
+
+`ACFT | DATE FLOWN | DUTY | CONDITION | MISSION | TIME FLOWN | TOTAL`
+
+Use:
+
+- ACFT
+- DATE FLOWN
+- DUTY
+- CONDITION
+- MISSION
+- TIME FLOWN
+
+The **TOTAL column must be ignored completely**. It must not affect grouping, calculations, duplicate detection, or saved flight records.
+
+### Grouping rule
+
+Group imported rows using exactly four normalized fields:
+
+1. Date
+2. Aircraft
+3. Duty
+4. Mission
+
+Rows matching all four fields must be grouped into one flight record.
+
+Rows with different Mission symbols must become separate flight records, even if their Date, Aircraft, and Duty match.
+
+Condition must not be part of the grouping key.
+
+For example:
+
+| Date | Aircraft | Duty | Mission | Condition | Time |
+|---|---|---|---|---|---:|
+| 01 OCT 2026 | UH-60L | PI | T | Day | 1.2 |
+| 01 OCT 2026 | UH-60L | PI | T | Night | 0.8 |
+| 01 OCT 2026 | UH-60L | PI | C | Day | 1.0 |
+
+The first two rows become one 2.0-hour flight with 1.2 Day and 0.8 Night.
+
+The third row becomes a separate 1.0-hour flight because its Mission differs.
+
+### Import processing
+
+- Normalize aircraft, duty, mission, condition, and date values.
+- Preserve the imported Mission symbol.
+- If Mission is genuinely absent, use the configured default mission symbol and make that fallback clear in the import summary.
+- Map `NG` to NVG.
+- Recognize simulator aircraft codes.
+- Group using Date + Aircraft + Duty + Mission.
+- Sum time in integer tenths.
+- Preserve each condition's time.
+- Never silently discard a valid row.
+- Flag unrecognized aircraft, duty, mission, condition, dates, and invalid times.
+- Flag AH-64 records without a seat assignment and require the user to resolve them before committing.
+- Never automatically assign Front Seat.
+- Do not rely solely on Date + Aircraft + Duty + Mission to identify duplicates. Legitimate separate flights can share those values.
+- Avoid silently blocking legitimate records.
+
+### PDF extraction
+
+Use `pdfjs-dist` for digital PDF text extraction.
+
+- Detect the header row.
+- Ignore all data above the header row.
+- Preserve row and column alignment.
+- Parse all pages of the PDF.
+- Do not impose an arbitrary 15-page limit.
+- If OCR is required, process all pages or explicitly identify any pages that could not be processed.
+- Never silently produce a partial import.
+
+Use Tesseract.js as an offline OCR fallback when digital extraction fails or produces incomplete results.
+
+Bundle the OCR worker, core, and language data in the initial application installation so OCR is available offline.
+
+Display useful progress while extracting large PDFs.
+
+### Excel extraction
+
+Use SheetJS in read-only data mode.
+
+- Do not execute macros.
+- Detect worksheets containing relevant headers.
+- If multiple worksheets match, allow the user to select the worksheet.
+- Identify the actual header row rather than assuming it is the first row.
+- Ignore irrelevant material above the headers.
+
+### Import user experience
+
+Keep the import process simple.
+
+Do not force the user to review every imported flight in a full-screen data preview.
+
+Instead:
+
+1. Select the PDF or Excel file.
+2. Extract and parse the data.
+3. Group records.
+4. Validate all records.
+5. Show a concise verification summary.
+6. Identify exceptions requiring user action.
+7. Show the total hours and record count that will be imported.
+8. Require confirmation before saving.
+9. Save using an atomic database transaction.
+10. Read the committed records back from IndexedDB.
+11. Show a final verification summary.
+
+The summary should include:
+
+- Number of source rows processed.
+- Number of grouped flight records.
+- Total imported hours.
+- Hours by condition where practical.
+- Number of simulator records.
+- Number of records with Mission fallback.
+- Number of warnings or unresolved issues.
+
+If validation fails, do not partially import the file.
+
+Do not silently change source data to make it pass validation.
+
+---
+
+## 13. Backup, restore, and migration
+
+### JSON backup
+
+Allow the user to manually export all application data to JSON.
+
+Use a versioned backup schema.
+
+- PWA native backup: `schemaVersion: 2`
+- Preserve all flight records and settings.
+- Include academic records, CBAT-O, Admin, OAATS, currencies, and iteration counters.
+- Include enough schema information to validate the backup before restoration.
+
+Use a descriptive filename such as:
+
+`ArmyFlightTracker_Backup_YYYY-MM-DD.json`
+
+### Restore
+
+Support restoration of:
+
+- PWA schema version 2.
+- Existing Android schema version 1.
+
+Android v1 migration must:
+
+- Convert `dateEpochDay` to `YYYY-MM-DD`.
+- Parse `iterationsJson` safely.
+- Handle missing `tabDescription`.
+- Preserve existing flight, academic, settings, and checklist data.
+- Validate the backup before modifying the database.
+
+Before restoring:
+
+1. Parse and validate the backup.
+2. Show a summary of the records and settings contained in the backup.
+3. Explain that restoration will replace the current local application data.
+4. Require explicit confirmation.
+5. Restore all tables transactionally.
+6. Verify restored data by reading it back.
+
+If restoration fails, the existing database must remain intact.
+
+### App reset
+
+Provide a destructive reset option.
+
+- Require confirmation.
+- Clear all application data.
+- Re-seed the complete default configuration.
+- Do not leave partial or orphaned records.
+
+All flight logs must be retained indefinitely unless the user explicitly deletes them or performs a complete reset.
+
+Deleting an individual flight is permanent. Do not implement an automatic history or change log.
+
+---
+
+## 14. CSV export
+
+Provide a downloadable CSV flight log.
+
+- Use RFC 4180-compatible formatting.
+- Match the 19-column structure of the Android `CsvExportService.kt`.
+- Preserve dates, aircraft, duty, mission, conditions, time, iterations, and other applicable fields.
+- Correctly escape commas, quotation marks, and line breaks.
+- Use a descriptive filename.
+
+Use the Android implementation as the source for the exact 19 column names and order.
+
+---
+
+## 15. Fix known Android reference bugs
+
+The PWA must not reproduce known reference bugs.
+
+Explicitly address:
+
+1. Custom simulator names must persist for UH-72B and C-12.
+2. Flight-time calculations must use integer tenths to eliminate floating-point drift.
+3. Historical AH-64 seat position and NVS data must not be cleared when the default aircraft changes.
+4. Currency calculations must use consistent documented day-boundary semantics.
+5. Annual Night progress must be separate from AH-64 semiannual simulator progress.
+6. Semiannual completion must evaluate every applicable requirement, not just total hours.
+7. Renaming iteration counters must migrate historical flight keys atomically.
+8. Resetting Annual Academics must also reset CBAT-O checkboxes.
+9. Importing AH-64 records must never silently assign Front Seat.
+10. Import commits must be transactional and verified by reading records back from the database.
+11. Simulator credit must be isolated to the correct semiannual period.
+12. Extensions must not accidentally contribute to active requirement totals.
+
+Review the Android source for any additional calculation or data-integrity bugs before implementing the corresponding functionality.
+
+---
+
+## 16. Testing and verification
+
+Testing is part of implementation, not an optional final step.
+
+Create automated tests using Vitest and fake-indexeddb.
+
+At minimum, include:
+
+### Date and birth-month calculations
+
+- April birth month.
+- Both semiannual periods.
+- Calendar-year rollover.
+- Leap years.
+- February 29.
+- Exact start and end boundaries.
+
+### Flight hour calculations
+
+- Semiannual totals.
+- Simulator credit cap of 12.0 hours.
+- Simulator credit limited to the active period.
+- Extension exclusion.
+- Extension inclusion in all-time totals.
+- Night Annual and Semiannual tracking.
+- NVG.
+- H/Wx.
+- AH-64 seat flight requirements.
+- AH-64 simulator seat requirements.
+- Aircraft series grouping.
+- Duty and Mission totals.
+
+### Currency calculations
+
+- Overall Flight.
+- NVG hour-based currency.
+- Hoist iteration-based currency.
+- Integer-tenths calculations.
+- Day L remains valid.
+- Day L+1 expires.
+- Warning threshold behavior.
+- Insufficient qualifying hours.
+- Insufficient iterations.
+- Simulator exclusion.
+- Extension inclusion.
+- Target aircraft and duty filters.
+- Future-dated flight exclusion.
+
+### Validation
+
+- Valid flight.
+- Zero total time rejected.
+- Condition sum exceeding total rejected.
+- Negative condition values rejected.
+- AH-64 seat required.
+- Non-AH-64 NVS rejected.
+- Blank tail number allowed.
+- Invalid iterations rejected.
+
+### Import
+
+Test:
+
+- Date + Aircraft + Duty + Mission grouping.
+- Different Mission values produce separate records.
+- Different Duty values produce separate records.
+- Different conditions with matching grouping keys combine correctly.
+- Mission preservation.
+- Missing Mission fallback.
+- TOTAL ignored.
+- NG mapped to NVG.
+- Simulator recognition.
+- All supported date formats.
+- PDF headers and irrelevant data above headers.
+- Multi-page PDF processing.
+- OCR fallback.
+- Multi-sheet Excel selection.
+- Invalid rows flagged.
+- AH-64 seat resolution.
+- Transaction rollback when validation or commit fails.
+- Post-import record verification.
+
+### Persistence and backup
+
+- Initial database seeding.
+- Database reset.
+- Iteration counter rename migration.
+- Historical flight preservation.
+- Annual Academics reset.
+- CBAT-O reset.
+- CSV escaping.
+- PWA JSON backup round trip.
+- Android v1 backup migration.
+- Failed restore leaves original database intact.
+
+### UI and PWA tests
+
+Verify:
+
+- Four main navigation destinations.
+- Responsive mobile and desktop layouts.
+- System, Light, and Dark themes.
+- Flight entry and editing.
+- Filtering and searching.
+- Dashboard updates.
+- Academic checklist behavior.
+- Settings persistence.
+- Import and backup workflows.
+
+---
+
+## 17. Implementation process
+
+Implement the application in logical stages, but continue through all stages without waiting for additional approval between them unless a genuinely blocking issue requires a decision.
+
+Recommended sequence:
+
+1. Inspect the existing project and confirm the requirements.
+2. Initialize the PWA project.
+3. Configure the database and initial data.
+4. Implement domain models and calculation services.
+5. Write and pass domain tests.
+6. Implement repositories and reactive hooks.
+7. Implement the application shell and theme.
+8. Implement Flight Log and flight entry.
+9. Implement Dashboard.
+10. Implement Academics and checklists.
+11. Implement Settings.
+12. Implement PDF/Excel import, OCR, CSV export, and JSON backup/restore.
+13. Complete responsive styling and accessibility.
+14. Run the complete automated test suite.
+15. Build and test the production application.
+16. Verify offline operation.
+17. Verify Android v1 backup migration.
+18. Verify that the Android project remains untouched.
+
+Do not skip a feature because it is inconvenient or time-consuming.
+
+If a feature cannot be completed, clearly identify it rather than presenting an incomplete implementation as finished.
+
+### Build verification
+
+From the `FlightTrackerPWA/` directory, verify:
+
+- `npm run typecheck`
+- `npm test -- --run`
+- `npm run build`
+
+Add scripts for these commands if needed.
+
+Resolve all TypeScript errors, failed tests, and build errors before considering the application complete.
+
+### Offline verification
+
+Test the production build with the browser network set to Offline.
+
+Verify that:
+
+- The app opens.
+- All four destinations work.
+- Records can be created, edited, and deleted.
+- Dashboard calculations update.
+- Academics and settings work.
+- PDF and Excel imports work.
+- OCR works without internet access.
+- JSON backup and restore work.
+- CSV export works.
+
+Test on actual iOS and Android devices, particularly:
+
+- PWA installation.
+- IndexedDB persistence.
+- File selection.
+- PDF import.
+- Excel import.
+- JSON export and restore.
+- Offline operation.
+- Service worker updates.
+
+Do not assume desktop testing is sufficient.
+
+---
+
+## 18. Final deliverables
+
+When implementation is complete, provide:
+
+1. A working PWA inside `FlightTrackerPWA/`.
+2. All source code and configuration files.
+3. Complete automated tests.
+4. A successful production build.
+5. A README explaining installation, development, testing, and deployment.
+6. Instructions for deploying to a free static hosting provider.
+7. Instructions for installing the PWA on Android and iOS.
+8. Instructions for manual backup and restore.
+9. A list of any limitations or incomplete features.
+10. A summary of verification results.
+
+Also provide the recommended deployment steps for a free public URL.
+
+**Final project protection check:** Verify that no files inside `AndroidApp/` were modified.
+
+The finished product must be a functional, offline-capable, locally stored Army Aviation Flight Tracker PWA—not merely a prototype, mockup, or demonstration.

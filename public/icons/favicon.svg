@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="96" fill="#2C3E2D"/>
+  <rect x="28" y="28" width="456" height="456" rx="76" fill="none" stroke="#D4AF37" stroke-width="14"/>
+  <!-- Stylized Aviation Wings & Rotor Emblem -->
+  <path d="M256 128 L256 356" stroke="#D4AF37" stroke-width="20" stroke-linecap="round"/>
+  <path d="M96 196 L416 196" stroke="#D4AF37" stroke-width="20" stroke-linecap="round"/>
+  <path d="M126 246 L256 210 L386 246 L354 282 L256 254 L158 282 Z" fill="#D4AF37"/>
+  <path d="M198 336 L256 312 L314 336 L300 364 L256 346 L212 364 Z" fill="#F3E5AB"/>
+  <circle cx="256" cy="196" r="24" fill="#F3E5AB" stroke="#1B281C" stroke-width="8"/>
+</svg>
