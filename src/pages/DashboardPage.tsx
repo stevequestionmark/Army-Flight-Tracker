@@ -1,13 +1,12 @@
-import { useState } from 'react';
 import { isAH64Aircraft } from '../domain/models/aircraft';
 import {
   formatHours,
   getMissionDisplayName,
-  type GrandTotalScope,
 } from '../domain/models/aviation';
 import type { CurrencyEvaluation } from '../domain/models/currency';
 import { formatMilitaryDate } from '../domain/services/dateUtils';
 import { useDashboardData } from '../hooks/useTrackerData';
+import { updateAppSettings } from '../repositories/settingsRepository';
 import { StatusBadge } from '../components/common/StatusBadge';
 
 interface RequirementRowProps {
@@ -92,7 +91,6 @@ function SummaryRow({ label, hours }: { label: string; hours: number }) {
 
 export function DashboardPage() {
   const data = useDashboardData();
-  const [summaryTab, setSummaryTab] = useState<GrandTotalScope>('ALL_TIME');
 
   if (data.isLoading) {
     return (
@@ -113,6 +111,7 @@ export function DashboardPage() {
   } = data;
 
   const isAH64 = isAH64Aircraft(appSettings.defaultAircraft);
+  const summaryTab = appSettings.grandTotalScope;
   const semiStart = formatMilitaryDate(semiannualProgress.semiannualPeriod.startDate);
   const semiEnd = formatMilitaryDate(semiannualProgress.semiannualPeriod.endDate);
 
@@ -339,7 +338,7 @@ export function DashboardPage() {
                 type="button"
                 role="tab"
                 aria-selected={selected}
-                onClick={() => setSummaryTab(tab.id)}
+                onClick={() => void updateAppSettings({ grandTotalScope: tab.id })}
                 className={`rounded-lg py-2 text-xs font-bold transition-colors cursor-pointer ${
                   selected
                     ? 'bg-[var(--bg-card)] text-[var(--accent-primary)] shadow-sm'

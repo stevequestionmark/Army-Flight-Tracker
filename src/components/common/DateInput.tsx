@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Calendar, X } from 'lucide-react';
 import {
   formatMilitaryDate,
@@ -19,7 +19,8 @@ interface DateInputProps {
 /**
  * Date input displaying "DD MMM YYYY" that supports BOTH:
  * 1. Direct typed date entry (e.g., "25 OCT 2026", "10/25/2026", "2026-10-25", "20261025")
- * 2. Native calendar date picker via button
+ * 2. Native calendar date picker via a transparent overlaid <input type="date">
+ *    (compatible with iOS Safari, Android Chrome, and desktop browsers).
  */
 export function DateInput({
   id,
@@ -32,7 +33,6 @@ export function DateInput({
 }: DateInputProps) {
   const [text, setText] = useState<string>(() => (value ? formatMilitaryDate(value) : ''));
   const [invalid, setInvalid] = useState(false);
-  const nativeInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     setText(value ? formatMilitaryDate(value) : '');
@@ -59,21 +59,6 @@ export function DateInput({
     } else {
       setInvalid(true);
     }
-  };
-
-  const openNativePicker = () => {
-    const el = nativeInputRef.current;
-    if (!el) return;
-    if (typeof el.showPicker === 'function') {
-      try {
-        el.showPicker();
-        return;
-      } catch {
-        // Fallback to focus/click below
-      }
-    }
-    el.focus();
-    el.click();
   };
 
   return (
@@ -119,32 +104,39 @@ export function DateInput({
               <X className="h-3.5 w-3.5" />
             </button>
           )}
-          <button
-            type="button"
-            onClick={openNativePicker}
-            aria-label={`Open calendar for ${label}`}
-            className="p-1.5 rounded-md text-[var(--text-secondary)] hover:bg-[var(--bg-card-subtle)] cursor-pointer"
-          >
-            <Calendar className="h-4 w-4" />
-          </button>
+          <div className="relative rounded-md hover:bg-[var(--bg-card-subtle)] focus-within:ring-2 focus-within:ring-[var(--accent-primary)]">
+            <span
+              aria-hidden="true"
+              className="flex items-center justify-center p-1.5 text-[var(--text-secondary)] pointer-events-none"
+            >
+              <Calendar className="h-4 w-4" />
+            </span>
+            <input
+              type="date"
+              aria-label={`Open calendar for ${label}`}
+              value={value ?? ''}
+              onClick={(e) => {
+                const el = e.currentTarget;
+                if (typeof el.showPicker === 'function') {
+                  try {
+                    el.showPicker();
+                  } catch {
+                    // iOS Safari / browsers that open the picker directly on tap
+                  }
+                }
+              }}
+              onChange={(e) => {
+                const val = e.target.value;
+                if (val && isValidIsoDate(val)) {
+                  onChange(val);
+                } else if (!val && allowClear) {
+                  onChange(null);
+                }
+              }}
+              className="absolute inset-0 h-full w-full opacity-0 cursor-pointer"
+            />
+          </div>
         </div>
-
-        <input
-          ref={nativeInputRef}
-          type="date"
-          tabIndex={-1}
-          aria-hidden="true"
-          value={value ?? ''}
-          onChange={(e) => {
-            const val = e.target.value;
-            if (val && isValidIsoDate(val)) {
-              onChange(val);
-            } else if (!val && allowClear) {
-              onChange(null);
-            }
-          }}
-          className="sr-only"
-        />
       </div>
       {invalid && (
         <p className="mt-1 text-xs text-[var(--status-red)]">

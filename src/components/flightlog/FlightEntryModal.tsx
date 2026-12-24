@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { Trash2 } from 'lucide-react';
 import {
-  AIRCRAFT_DEFINITIONS,
   FLYABLE_AIRCRAFT,
   getAircraftDefinition,
   getPrimaryFlyableForSimulator,
@@ -738,9 +737,6 @@ export function FlightEntryModal({
           </div>
         </div>
       </label>
-
-      {/* Reference helper to prevent unused import */}
-      <span className="hidden">{AIRCRAFT_DEFINITIONS.length}</span>
     </Modal>
   );
 }

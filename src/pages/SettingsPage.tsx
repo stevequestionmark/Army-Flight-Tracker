@@ -43,11 +43,7 @@ import {
   downloadTextFile,
   exportFlightsToCsvString,
 } from '../importexport/csvExportService';
-import {
-  extractFlightsFromExcel,
-  inspectExcelWorkbook,
-  type ExcelHeaderMatch,
-} from '../importexport/excelFlightExtractor';
+import type { ExcelHeaderMatch } from '../importexport/excelFlightExtractor';
 import {
   applyAH64SeatsAndValidate,
   processAndGroupRows,
@@ -63,12 +59,7 @@ import {
   parseAndValidateBackupJson,
   type ParsedBackupPreview,
 } from '../importexport/jsonBackupService';
-import {
-  parseOaatsExcel,
-  parseOaatsPdf,
-  type OAATSImportPreview,
-} from '../importexport/oaatsImporter';
-import { extractFlightsFromPdf } from '../importexport/pdfFlightExtractor';
+import type { OAATSImportPreview } from '../importexport/oaatsImporter';
 import {
   addIterationCounter,
   deleteCurrency,
@@ -137,7 +128,23 @@ export function SettingsPage() {
     setFrontSimHrs(String(reqSettings.ah64FrontSeatSimHours));
     setBackSimHrs(String(reqSettings.ah64BackSeatSimHours));
     setWarnDays(String(reqSettings.warningThresholdDays));
-  }, [reqSettings, isAH64]);
+  }, [
+    reqSettings.semiannualTotalHours,
+    reqSettings.semiannualNvgHours,
+    reqSettings.semiannualHWxHours,
+    reqSettings.semiannualWxHours,
+    reqSettings.semiannualHoodHours,
+    reqSettings.semiannualNightHours,
+    reqSettings.nightTrackingPeriod,
+    reqSettings.annualSimHours,
+    reqSettings.semiannualSimHours,
+    reqSettings.ah64FrontSeatHours,
+    reqSettings.ah64BackSeatHours,
+    reqSettings.ah64FrontSeatSimHours,
+    reqSettings.ah64BackSeatSimHours,
+    reqSettings.warningThresholdDays,
+    isAH64,
+  ]);
 
   // Storage persistence indicator
   const [storageStatus, setStorageStatus] = useState<StoragePersistenceStatus | null>(null);
@@ -191,6 +198,9 @@ export function SettingsPage() {
           ? reqSettings.semiannualSimHours
           : reqSettings.annualSimHours;
 
+    const parsedWarn = warnDays.trim() === '' ? 15 : Number(warnDays);
+    const nextWarnDays = Number.isFinite(parsedWarn) && parsedWarn >= 0 ? Math.trunc(parsedWarn) : 15;
+
     await updateRequirementSettings({
       ...reqSettings,
       semiannualTotalHours: parseNumOr(totalHrs, reqSettings.semiannualTotalHours),
@@ -206,14 +216,15 @@ export function SettingsPage() {
       ah64BackSeatHours: parseNumOr(backFlightHrs, reqSettings.ah64BackSeatHours),
       ah64FrontSeatSimHours: parseNumOr(frontSimHrs, reqSettings.ah64FrontSeatSimHours),
       ah64BackSeatSimHours: parseNumOr(backSimHrs, reqSettings.ah64BackSeatSimHours),
-      warningThresholdDays: Math.max(0, Math.trunc(Number(warnDays) || 15)),
+      warningThresholdDays: nextWarnDays,
     });
     setStatusBanner({ type: 'success', text: 'Requirement settings updated.' });
   };
 
-  const finalizeExcelSheet = (buffer: ArrayBuffer, sheetName?: string) => {
+  const finalizeExcelSheet = async (buffer: ArrayBuffer, sheetName?: string) => {
     setImportProgress({ stage: 'grouping', message: 'Grouping and validating rows...' });
     try {
+      const { extractFlightsFromExcel } = await import('../importexport/excelFlightExtractor');
       const { rows, sheetName: usedSheet } = extractFlightsFromExcel(buffer, sheetName);
       if (rows.length === 0) {
         setStatusBanner({
@@ -240,6 +251,7 @@ export function SettingsPage() {
       const lower = file.name.toLowerCase();
 
       if (lower.endsWith('.xlsx') || lower.endsWith('.xlsm') || lower.endsWith('.xls')) {
+        const { inspectExcelWorkbook } = await import('../importexport/excelFlightExtractor');
         const inspection = inspectExcelWorkbook(buf);
         if (inspection.matchingSheets.length === 0) {
           setStatusBanner({
@@ -255,11 +267,12 @@ export function SettingsPage() {
           setImportProgress(null);
           return;
         }
-        finalizeExcelSheet(buf, inspection.matchingSheets[0].sheetName);
+        await finalizeExcelSheet(buf, inspection.matchingSheets[0].sheetName);
         return;
       }
 
       // PDF extraction (digital + offline Tesseract OCR fallback)
+      const { extractFlightsFromPdf } = await import('../importexport/pdfFlightExtractor');
       const pdfResult = await extractFlightsFromPdf(buf, setImportProgress);
       if (pdfResult.rows.length === 0) {
         const failedMsg =
@@ -319,6 +332,7 @@ export function SettingsPage() {
     try {
       const buf = await file.arrayBuffer();
       const lower = file.name.toLowerCase();
+      const { parseOaatsExcel, parseOaatsPdf } = await import('../importexport/oaatsImporter');
       const preview =
         lower.endsWith('.xlsx') || lower.endsWith('.xlsm') || lower.endsWith('.xls')
           ? parseOaatsExcel(buf)
@@ -1194,7 +1208,7 @@ export function SettingsPage() {
       {excelSheetsToChoose && pendingExcelBuf && (
         <SheetSelectionModal
           sheets={excelSheetsToChoose}
-          onSelect={(sheetName) => finalizeExcelSheet(pendingExcelBuf, sheetName)}
+          onSelect={(sheetName) => void finalizeExcelSheet(pendingExcelBuf, sheetName)}
           onCancel={() => {
             setExcelSheetsToChoose(null);
             setPendingExcelBuf(null);

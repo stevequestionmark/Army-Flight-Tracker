@@ -33,14 +33,17 @@ import {
 import { sortFlightsReverseChronological } from '../repositories/flightRepository';
 import { buildOAATSModules } from '../repositories/oaatsRepository';
 
+const DEFAULT_APP_SETTINGS = createDefaultAppSettings();
+const DEFAULT_REQUIREMENT_SETTINGS = createDefaultRequirementSettings();
+
 export function useAppSettings(): AppSettings {
   const settings = useLiveQuery(() => db.appSettings.get(1), []);
-  return settings ?? createDefaultAppSettings();
+  return settings ?? DEFAULT_APP_SETTINGS;
 }
 
 export function useRequirementSettings(): RequirementSettings {
   const settings = useLiveQuery(() => db.requirementSettings.get(1), []);
-  return settings ?? createDefaultRequirementSettings();
+  return settings ?? DEFAULT_REQUIREMENT_SETTINGS;
 }
 
 export function useAllFlights(): FlightRecord[] | undefined {

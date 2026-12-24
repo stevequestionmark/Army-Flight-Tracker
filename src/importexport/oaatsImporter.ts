@@ -5,7 +5,6 @@ import {
   type OAATSChecklistItem,
 } from '../domain/models/academics';
 import { parseMonthName } from '../domain/services/dateUtils';
-import { extractPdfTextLinesByPage } from './pdfFlightExtractor';
 
 export interface OAATSImportPreview {
   items: Array<Omit<OAATSChecklistItem, 'id' | 'isChecked'>>;
@@ -106,6 +105,7 @@ export function parseOaatsExcel(data: ArrayBuffer): OAATSImportPreview {
  * and extracting subsequent class lines.
  */
 export async function parseOaatsPdf(data: ArrayBuffer): Promise<OAATSImportPreview> {
+  const { extractPdfTextLinesByPage } = await import('./pdfFlightExtractor');
   const { pagesLines } = await extractPdfTextLinesByPage(data);
   const allLines = pagesLines.flat();
   const warnings: string[] = [];

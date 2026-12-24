@@ -1,5 +1,4 @@
 import * as pdfjsLib from 'pdfjs-dist';
-import { createWorker, OEM } from 'tesseract.js';
 import { parseAircraftCode } from '../domain/models/aircraft';
 import { parseDutyPosition, parseImportCondition, parseMissionSymbol } from '../domain/models/aviation';
 import { parseFlexibleDate } from '../domain/services/dateUtils';
@@ -331,6 +330,7 @@ async function extractPdfOcrByPage(
     totalPages,
   });
 
+  const { createWorker, OEM } = await import('tesseract.js');
   const worker = await createWorker('eng', OEM.LSTM_ONLY, {
     workerPath: resolveLocalAssetUrl('ocr/worker.min.js'),
     corePath: resolveLocalAssetUrl('ocr/core'),

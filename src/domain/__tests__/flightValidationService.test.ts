@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { getPrimaryFlyableForSimulator } from '../models/aircraft';
 import type { FlightRecord } from '../models/aviation';
 import { validateFlightRecord } from '../services/flightValidationService';
 
@@ -76,5 +77,11 @@ describe('FlightValidationService', () => {
 
     const fracIter = validateFlightRecord(validFlight({ iterations: { Hoist: 1.5 } }));
     expect(fracIter.ok).toBe(false);
+  });
+
+  it('preserves matching fallback airframe when mapping simulator back to flyable aircraft', () => {
+    expect(getPrimaryFlyableForSimulator('2B60L', 'UH-60L')).toBe('UH-60L');
+    expect(getPrimaryFlyableForSimulator('2B60M', 'UH-60V')).toBe('UH-60V');
+    expect(getPrimaryFlyableForSimulator('2B64E', 'UH-60L')).toBe('AH-64E');
   });
 });

@@ -78,6 +78,10 @@ export function isSimulatorOnlyAircraft(code: AircraftCode): boolean {
 }
 
 export function getPrimaryFlyableForSimulator(simCode: AircraftCode, fallback: AircraftCode): AircraftCode {
+  const fallbackDef = AIRCRAFT_MAP.get(fallback);
+  if (fallbackDef?.isFlyable && fallbackDef.defaultSimVariant === simCode) {
+    return fallback;
+  }
   const match = FLYABLE_AIRCRAFT.find((a) => a.defaultSimVariant === simCode);
   return match ? match.code : fallback;
 }

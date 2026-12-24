@@ -16,11 +16,7 @@ import {
   type OAATSMonthModule,
 } from '../../domain/models/academics';
 import { formatMilitaryDate } from '../../domain/services/dateUtils';
-import {
-  parseOaatsExcel,
-  parseOaatsPdf,
-  type OAATSImportPreview,
-} from '../../importexport/oaatsImporter';
+import type { OAATSImportPreview } from '../../importexport/oaatsImporter';
 import {
   deleteAdminRequirement,
   resetAdminRequirement,
@@ -85,7 +81,8 @@ function AdminEditModal({
                 type="button"
                 disabled={canEditIdentity && !name.trim()}
                 onClick={async () => {
-                  const warn = Math.max(0, Math.trunc(Number(warningDays) || 15));
+                  const parsedWarn = warningDays.trim() === '' ? 15 : Number(warningDays);
+                  const warn = Number.isFinite(parsedWarn) && parsedWarn >= 0 ? Math.trunc(parsedWarn) : 15;
                   await saveAdminRequirement({
                     ...initial,
                     name: canEditIdentity ? name.trim() : initial.name,
@@ -571,6 +568,7 @@ export function OaatsTab({ modules }: { modules: readonly OAATSMonthModule[] }) 
     try {
       const buf = await file.arrayBuffer();
       const lower = file.name.toLowerCase();
+      const { parseOaatsExcel, parseOaatsPdf } = await import('../../importexport/oaatsImporter');
       const preview =
         lower.endsWith('.xlsx') || lower.endsWith('.xlsm') || lower.endsWith('.xls')
           ? parseOaatsExcel(buf)
