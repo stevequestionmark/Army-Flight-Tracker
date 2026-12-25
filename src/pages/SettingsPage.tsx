@@ -16,9 +16,13 @@ import {
 } from '../db/seed';
 import { MONTH_NAMES } from '../domain/models/academics';
 import {
+  CUSTOM_AIRCRAFT_OPTION,
   FLYABLE_AIRCRAFT,
+  getAirframeRequirementDefaults,
   isAH64Aircraft,
+  isBuiltInAircraft,
   type AircraftCode,
+  type CustomAircraftDefinition,
 } from '../domain/models/aircraft';
 import {
   DUTY_POSITIONS,
@@ -36,6 +40,7 @@ import { todayIsoDate } from '../domain/services/dateUtils';
 import {
   useAppSettings,
   useCurrencies,
+  useCustomAircraft,
   useIterationCounters,
   useRequirementSettings,
 } from '../hooks/useTrackerData';
@@ -61,6 +66,10 @@ import {
 } from '../importexport/jsonBackupService';
 import type { OAATSImportPreview } from '../importexport/oaatsImporter';
 import {
+  addCustomAircraft,
+  deleteCustomAircraft,
+} from '../repositories/aircraftRepository';
+import {
   addIterationCounter,
   deleteCurrency,
   deleteIterationCounter,
@@ -84,12 +93,15 @@ import {
   FlightImportVerificationModal,
   SheetSelectionModal,
 } from '../components/settings/ImportAndBackupModals';
+import { ShareAppSection } from '../components/settings/ShareAppSection';
 
 export function SettingsPage() {
   const appSettings = useAppSettings();
   const reqSettings = useRequirementSettings();
   const currencies = useCurrencies() ?? [];
   const counters = useIterationCounters() ?? [];
+  const customAircraft = useCustomAircraft() ?? [];
+  const customAircraftNames = customAircraft.map((c) => c.name);
 
   const isAH64 = isAH64Aircraft(appSettings.defaultAircraft);
 
@@ -152,13 +164,20 @@ export function SettingsPage() {
     void requestPersistentStorage().then(setStorageStatus);
   }, []);
 
-  // Aircraft change confirmation
+  // Aircraft change confirmation & custom aircraft management
   const [pendingAircraft, setPendingAircraft] = useState<AircraftCode | null>(null);
+  const [showAddCustomAircraftModal, setShowAddCustomAircraftModal] = useState(false);
+  const [selectCustomAsDefault, setSelectCustomAsDefault] = useState(false);
+  const [newCustomAircraftName, setNewCustomAircraftName] = useState('');
+  const [customAircraftModalError, setCustomAircraftModalError] = useState<string | null>(null);
+  const [customAircraftToDelete, setCustomAircraftToDelete] =
+    useState<CustomAircraftDefinition | null>(null);
 
   // Currency & iteration counter modals
   const [currencyModalState, setCurrencyModalState] = useState<
     { open: false } | { open: true; editing: CurrencyDefinition | null }
   >({ open: false });
+  const [currencyToDelete, setCurrencyToDelete] = useState<CurrencyDefinition | null>(null);
   const [showAddCounter, setShowAddCounter] = useState(false);
   const [newCounterName, setNewCounterName] = useState('');
   const [counterToEdit, setCounterToEdit] = useState<IterationCounterDefinition | null>(null);
@@ -233,7 +252,11 @@ export function SettingsPage() {
         });
         return;
       }
-      const summary = processAndGroupRows(rows, appSettings.defaultMissionSymbol);
+      const summary = processAndGroupRows(
+        rows,
+        appSettings.defaultMissionSymbol,
+        customAircraftNames
+      );
       summary.sourceSheetName = usedSheet;
       setImportSummary(summary);
     } finally {
@@ -273,7 +296,11 @@ export function SettingsPage() {
 
       // PDF extraction (digital + offline Tesseract OCR fallback)
       const { extractFlightsFromPdf } = await import('../importexport/pdfFlightExtractor');
-      const pdfResult = await extractFlightsFromPdf(buf, setImportProgress);
+      const pdfResult = await extractFlightsFromPdf(
+        buf,
+        setImportProgress,
+        customAircraftNames
+      );
       if (pdfResult.rows.length === 0) {
         const failedMsg =
           pdfResult.ocrFailedPages.length > 0
@@ -287,7 +314,11 @@ export function SettingsPage() {
         return;
       }
 
-      const summary = processAndGroupRows(pdfResult.rows, appSettings.defaultMissionSymbol);
+      const summary = processAndGroupRows(
+        pdfResult.rows,
+        appSettings.defaultMissionSymbol,
+        customAircraftNames
+      );
       summary.usedOcr = pdfResult.usedOcr;
       summary.ocrFailedPages = pdfResult.ocrFailedPages;
       setImportSummary(summary);
@@ -467,6 +498,13 @@ export function SettingsPage() {
               value={appSettings.defaultAircraft}
               onChange={(e) => {
                 const chosen = e.target.value as AircraftCode;
+                if (chosen === CUSTOM_AIRCRAFT_OPTION) {
+                  setNewCustomAircraftName('');
+                  setCustomAircraftModalError(null);
+                  setSelectCustomAsDefault(true);
+                  setShowAddCustomAircraftModal(true);
+                  return;
+                }
                 if (chosen !== appSettings.defaultAircraft) {
                   setPendingAircraft(chosen);
                 }
@@ -478,6 +516,21 @@ export function SettingsPage() {
                   {a.displayName}
                 </option>
               ))}
+              {Array.from(
+                new Set([
+                  ...customAircraftNames,
+                  ...(!isBuiltInAircraft(appSettings.defaultAircraft)
+                    ? [appSettings.defaultAircraft]
+                    : []),
+                ])
+              )
+                .sort((a, b) => a.localeCompare(b))
+                .map((name) => (
+                  <option key={name} value={name}>
+                    {name}
+                  </option>
+                ))}
+              <option value={CUSTOM_AIRCRAFT_OPTION}>Custom Aircraft...</option>
             </select>
           </div>
 
@@ -556,6 +609,66 @@ export function SettingsPage() {
             <option value="LIGHT">Light</option>
             <option value="DARK">Dark</option>
           </select>
+        </div>
+
+        {/* Custom Aircraft Management */}
+        <div className="pt-2 border-t border-[var(--border-subtle)] space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="text-sm font-bold">Custom Aircraft</h3>
+            <button
+              type="button"
+              onClick={() => {
+                setNewCustomAircraftName('');
+                setCustomAircraftModalError(null);
+                setSelectCustomAsDefault(false);
+                setShowAddCustomAircraftModal(true);
+              }}
+              className="btn-secondary text-xs px-3 py-1.5"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              Add Aircraft
+            </button>
+          </div>
+          {customAircraft.length === 0 ? (
+            <p className="text-xs text-[var(--text-secondary)]">
+              No custom aircraft saved yet. Add one here or choose &quot;Custom Aircraft...&quot; in any aircraft selector.
+            </p>
+          ) : (
+            <div className="space-y-1.5">
+              {customAircraft.map((acft) => {
+                const isActiveDefault = acft.name === appSettings.defaultAircraft;
+                return (
+                  <div
+                    key={acft.id ?? acft.name}
+                    className="flex items-center justify-between rounded-xl bg-[var(--bg-card-subtle)] px-3 py-2"
+                  >
+                    <div className="min-w-0">
+                      <span className="text-sm font-medium">{acft.name}</span>
+                      {isActiveDefault && (
+                        <span className="ml-2 text-[11px] font-semibold text-[var(--accent-primary)]">
+                          (Default)
+                        </span>
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      disabled={isActiveDefault}
+                      aria-label={`Remove ${acft.name}`}
+                      title={
+                        isActiveDefault
+                          ? 'Change Default Aircraft before removing this custom aircraft'
+                          : `Remove ${acft.name}`
+                      }
+                      onClick={() => setCustomAircraftToDelete(acft)}
+                      className="p-1.5 rounded-lg text-[var(--status-red)] hover:bg-[var(--status-red-bg)] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </div>
       </section>
 
@@ -847,7 +960,7 @@ export function SettingsPage() {
                       <button
                         type="button"
                         aria-label={`Delete ${curr.name}`}
-                        onClick={() => void deleteCurrency(curr.id!)}
+                        onClick={() => setCurrencyToDelete(curr)}
                         className="p-1.5 rounded-lg text-[var(--status-red)] hover:bg-[var(--status-red-bg)] cursor-pointer"
                       >
                         <Trash2 className="h-4 w-4" />
@@ -1038,6 +1151,9 @@ export function SettingsPage() {
         </button>
       </section>
 
+      {/* Section 5: Share App (Local Offline QR Code & Production URL) */}
+      <ShareAppSection />
+
       {/* Default Aircraft Change Confirmation */}
       <Modal
         isOpen={pendingAircraft !== null}
@@ -1081,15 +1197,114 @@ export function SettingsPage() {
         }
       >
         <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
-          Would you like to load the standard default requirements for{' '}
-          <span className="font-bold text-[var(--text-primary)]">{pendingAircraft}</span>, or retain your current customized requirement values? Historical flight logs (including AH-64 seat and NVS data) are always preserved.
+          {pendingAircraft && getAirframeRequirementDefaults(pendingAircraft).semiannualTotalHours === 0 ? (
+            <>
+              <span className="font-bold text-[var(--text-primary)]">{pendingAircraft}</span> has no preset minimum hour requirements. Choose <span className="font-semibold text-[var(--text-primary)]">Keep Current Values</span> to keep your existing requirements, or <span className="font-semibold text-[var(--text-primary)]">Apply Airframe Defaults</span> to clear preset minimums and configure them manually. Historical flight logs are always preserved.
+            </>
+          ) : (
+            <>
+              Would you like to load the standard default requirements for{' '}
+              <span className="font-bold text-[var(--text-primary)]">{pendingAircraft}</span>, or retain your current customized requirement values? Historical flight logs (including AH-64 seat and NVS data) are always preserved.
+            </>
+          )}
         </p>
       </Modal>
+
+      {/* Add Custom Aircraft Modal */}
+      <Modal
+        isOpen={showAddCustomAircraftModal}
+        title="Add Custom Aircraft"
+        onClose={() => setShowAddCustomAircraftModal(false)}
+        maxWidthClass="max-w-sm"
+        footer={
+          <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setShowAddCustomAircraftModal(false)}
+              className="btn-secondary"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              disabled={!newCustomAircraftName.trim()}
+              onClick={async () => {
+                setCustomAircraftModalError(null);
+                const result = await addCustomAircraft(newCustomAircraftName);
+                if (!result.ok) {
+                  setCustomAircraftModalError(result.message);
+                  return;
+                }
+                setShowAddCustomAircraftModal(false);
+                setNewCustomAircraftName('');
+                if (selectCustomAsDefault) {
+                  if (result.code !== appSettings.defaultAircraft) {
+                    setPendingAircraft(result.code);
+                  }
+                } else {
+                  setStatusBanner({
+                    type: 'success',
+                    text: result.duplicate
+                      ? `'${result.code}' already exists in your aircraft list.`
+                      : `Added custom aircraft '${result.code}'.`,
+                  });
+                }
+              }}
+              className="btn-primary"
+            >
+              Save Aircraft
+            </button>
+          </div>
+        }
+      >
+        <label
+          htmlFor="settings-custom-aircraft-name"
+          className="block text-xs font-semibold text-[var(--text-secondary)] mb-1"
+        >
+          Aircraft Designation
+        </label>
+        <input
+          id="settings-custom-aircraft-name"
+          type="text"
+          value={newCustomAircraftName}
+          onChange={(e) => {
+            setNewCustomAircraftName(e.target.value);
+            if (customAircraftModalError) setCustomAircraftModalError(null);
+          }}
+          placeholder="e.g., UH-1H, Bell 407, C-172"
+          className="input-field"
+        />
+        <p className="text-[11px] text-[var(--text-secondary)]">
+          Custom aircraft are saved locally for future selection and do not automatically inherit minimums from other airframes.
+        </p>
+        {customAircraftModalError && (
+          <p className="text-xs font-semibold text-[var(--status-red)]">
+            {customAircraftModalError}
+          </p>
+        )}
+      </Modal>
+
+      {/* Delete Custom Aircraft Confirmation */}
+      <ConfirmationDialog
+        isOpen={customAircraftToDelete !== null}
+        title="Remove Custom Aircraft"
+        message={`Remove '${customAircraftToDelete?.name ?? ''}' from your saved aircraft selector list? Existing historical flight records will keep their aircraft designation unchanged.`}
+        confirmText="Remove"
+        isDestructive
+        onConfirm={async () => {
+          if (customAircraftToDelete?.id !== undefined) {
+            await deleteCustomAircraft(customAircraftToDelete.id);
+          }
+          setCustomAircraftToDelete(null);
+        }}
+        onCancel={() => setCustomAircraftToDelete(null)}
+      />
 
       {/* Add / Edit Currency Modal */}
       {currencyModalState.open && (
         <CurrencyModal
           initial={currencyModalState.editing}
+          customAircraftNames={customAircraftNames}
           iterationCounterNames={counters.map((c) => c.name)}
           onSave={async (curr) => {
             await saveCurrency(curr);
@@ -1187,6 +1402,22 @@ export function SettingsPage() {
           Atomically updates this counter, its linked currency, and matching keys in historical flight records.
         </p>
       </Modal>
+
+      {/* Delete Custom Currency Confirmation */}
+      <ConfirmationDialog
+        isOpen={currencyToDelete !== null}
+        title="Delete Currency Card"
+        message={`Permanently delete custom currency '${currencyToDelete?.name ?? ''}'? This action cannot be undone.`}
+        confirmText="Delete"
+        isDestructive
+        onConfirm={async () => {
+          if (currencyToDelete?.id !== undefined) {
+            await deleteCurrency(currencyToDelete.id);
+          }
+          setCurrencyToDelete(null);
+        }}
+        onCancel={() => setCurrencyToDelete(null)}
+      />
 
       {/* Delete Counter Confirmation */}
       <ConfirmationDialog

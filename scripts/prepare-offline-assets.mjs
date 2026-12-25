@@ -19,24 +19,24 @@ copyFileEnsured(
   path.join(publicDir, 'pdf/pdf.worker.min.mjs')
 );
 
-// 2. Copy Tesseract.js worker, LSTM cores (SIMD + fallback), and English traineddata
+// 2. Copy Tesseract.js worker, LSTM .wasm.js cores (SIMD + non-SIMD fallback), and English traineddata
 copyFileEnsured(
   path.join(root, 'node_modules/tesseract.js/dist/worker.min.js'),
   path.join(publicDir, 'ocr/worker.min.js')
 );
 
+const ocrCoreDir = path.join(publicDir, 'ocr/core');
+fs.rmSync(ocrCoreDir, { recursive: true, force: true });
+
+// tesseract.js@5.1.1 with OEM.LSTM_ONLY loads only the self-contained .wasm.js bundles
 const coreFiles = [
-  'tesseract-core-lstm.js',
   'tesseract-core-lstm.wasm.js',
-  'tesseract-core-lstm.wasm',
-  'tesseract-core-simd-lstm.js',
   'tesseract-core-simd-lstm.wasm.js',
-  'tesseract-core-simd-lstm.wasm',
 ];
 for (const file of coreFiles) {
   copyFileEnsured(
     path.join(root, 'node_modules/tesseract.js-core', file),
-    path.join(publicDir, 'ocr/core', file)
+    path.join(ocrCoreDir, file)
   );
 }
 

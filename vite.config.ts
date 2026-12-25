@@ -28,21 +28,9 @@ export default defineConfig({
     VitePWA({
       // Prompt user before applying updates so active flight entry/editing is never interrupted
       registerType: 'prompt',
-      includeAssets: [
-        'icons/favicon.svg',
-        'icons/icon-192.png',
-        'icons/icon-512.png',
-        'icons/icon-maskable-512.png',
-        'pdf/pdf.worker.min.mjs',
-        'ocr/worker.min.js',
-        'ocr/core/tesseract-core-lstm.js',
-        'ocr/core/tesseract-core-lstm.wasm.js',
-        'ocr/core/tesseract-core-lstm.wasm',
-        'ocr/core/tesseract-core-simd-lstm.js',
-        'ocr/core/tesseract-core-simd-lstm.wasm.js',
-        'ocr/core/tesseract-core-simd-lstm.wasm',
-        'ocr/lang/eng.traineddata.gz',
-      ],
+      // All public/ assets (icons, pdf worker, OCR worker/cores/lang) are already precached
+      // via workbox.globPatterns below; disabling includeManifestIcons avoids duplicate entries.
+      includeManifestIcons: false,
       manifest: {
         name: 'Army Aviation Flight Tracker',
         short_name: 'Flight Tracker',

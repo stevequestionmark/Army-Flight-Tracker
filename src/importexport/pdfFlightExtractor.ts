@@ -50,7 +50,10 @@ function isSummaryOrFooterLine(line: string): boolean {
  *   and `DATE ACFT DUTY COND [MISSION] TIME [TOTAL]`.
  * - Ignores the source TOTAL column.
  */
-export function parsePdfPagesToRows(pagesLines: readonly (readonly string[])[]): RawImportRow[] {
+export function parsePdfPagesToRows(
+  pagesLines: readonly (readonly string[])[],
+  customAircraftNames: readonly string[] = []
+): RawImportRow[] {
   const filteredLines: string[] = [];
   let seenAnyHeader = false;
 
@@ -82,7 +85,7 @@ export function parsePdfPagesToRows(pagesLines: readonly (readonly string[])[]):
     }
   }
 
-  return parseLinesToRows(filteredLines);
+  return parseLinesToRows(filteredLines, customAircraftNames);
 }
 
 const DATE_FRAGMENT =
@@ -104,7 +107,11 @@ const ACFT_FIRST_PATTERN = new RegExp(
   'i'
 );
 
-function parseSingleLine(line: string, rowNumber: number): RawImportRow | null {
+function parseSingleLine(
+  line: string,
+  rowNumber: number,
+  customAircraftNames: readonly string[] = []
+): RawImportRow | null {
   const trimmed = line.trim();
   if (!trimmed || isHeaderLine(trimmed) || isSummaryOrFooterLine(trimmed)) return null;
 
@@ -112,7 +119,7 @@ function parseSingleLine(line: string, rowNumber: number): RawImportRow | null {
   const acftFirst = ACFT_FIRST_PATTERN.exec(trimmed);
   if (acftFirst) {
     const [, acftStr, dateStr, dutyStr, condStr, missionStr = '', timeStr, totalStr = ''] = acftFirst;
-    if (parseAircraftCode(acftStr) && parseFlexibleDate(dateStr) && parseDutyPosition(dutyStr)) {
+    if (parseAircraftCode(acftStr, customAircraftNames) && parseFlexibleDate(dateStr) && parseDutyPosition(dutyStr)) {
       return {
         rowNumber,
         dateStr,
@@ -130,7 +137,7 @@ function parseSingleLine(line: string, rowNumber: number): RawImportRow | null {
   const dateFirst = DATE_FIRST_PATTERN.exec(trimmed);
   if (dateFirst) {
     const [, dateStr, acftStr, dutyStr, condStr, missionStr = '', timeStr, totalStr = ''] = dateFirst;
-    if (parseFlexibleDate(dateStr) && parseAircraftCode(acftStr) && parseDutyPosition(dutyStr)) {
+    if (parseFlexibleDate(dateStr) && parseAircraftCode(acftStr, customAircraftNames) && parseDutyPosition(dutyStr)) {
       return {
         rowNumber,
         dateStr,
@@ -167,7 +174,9 @@ function parseSingleLine(line: string, rowNumber: number): RawImportRow | null {
   const dateIdx = mergedTokens.findIndex((t) => parseFlexibleDate(t) !== null);
   if (dateIdx === -1) return null;
 
-  const acftIdx = mergedTokens.findIndex((t, idx) => idx !== dateIdx && parseAircraftCode(t) !== null);
+  const acftIdx = mergedTokens.findIndex(
+    (t, idx) => idx !== dateIdx && parseAircraftCode(t, customAircraftNames) !== null
+  );
   if (acftIdx === -1) return null;
 
   const afterHeaderIdx = Math.max(dateIdx, acftIdx);
@@ -215,12 +224,15 @@ function parseSingleLine(line: string, rowNumber: number): RawImportRow | null {
   };
 }
 
-export function parseLinesToRows(lines: readonly string[]): RawImportRow[] {
+export function parseLinesToRows(
+  lines: readonly string[],
+  customAircraftNames: readonly string[] = []
+): RawImportRow[] {
   const rows: RawImportRow[] = [];
   let rowNum = 1;
 
   for (const line of lines) {
-    const parsed = parseSingleLine(line, rowNum);
+    const parsed = parseSingleLine(line, rowNum, customAircraftNames);
     if (parsed) {
       rows.push(parsed);
       rowNum += 1;
@@ -396,10 +408,11 @@ async function extractPdfOcrByPage(
  */
 export async function extractFlightsFromPdf(
   data: ArrayBuffer,
-  onProgress?: (progress: ImportProgress) => void
+  onProgress?: (progress: ImportProgress) => void,
+  customAircraftNames: readonly string[] = []
 ): Promise<PdfExtractionResult> {
   const digital = await extractPdfTextLinesByPage(data, onProgress);
-  const digitalRows = parsePdfPagesToRows(digital.pagesLines);
+  const digitalRows = parsePdfPagesToRows(digital.pagesLines, customAircraftNames);
 
   if (digitalRows.length > 0) {
     return {
@@ -412,7 +425,7 @@ export async function extractFlightsFromPdf(
 
   // Fallback to 100% offline OCR
   const ocr = await extractPdfOcrByPage(data, onProgress);
-  const ocrRows = parsePdfPagesToRows(ocr.pagesLines);
+  const ocrRows = parsePdfPagesToRows(ocr.pagesLines, customAircraftNames);
 
   return {
     rows: ocrRows,

@@ -10,6 +10,48 @@ export type ValidationResult =
   | { ok: true }
   | { ok: false; message: string };
 
+/**
+ * Strictly parses a nonnegative flight-condition time entry into integer tenths
+ * without floating-point arithmetic.
+ * - Blank/whitespace -> 0
+ * - Accepts whole numbers ("2") or single-decimal tenths ("1.5", ".8", "0.0")
+ * - Rejects negative values, malformed strings, or sub-tenth precision ("1.25")
+ */
+export function parseTenthsInput(raw: string): number | null {
+  const trimmed = raw.trim();
+  if (!trimmed) return 0;
+  if (!/^(?:\d+(?:\.\d)?|\.\d)$/.test(trimmed)) return null;
+  const [wholePart = '0', fracPart = '0'] = trimmed.split('.');
+  const whole = Number.parseInt(wholePart || '0', 10);
+  const frac = Number.parseInt(fracPart || '0', 10);
+  if (!Number.isFinite(whole) || !Number.isFinite(frac)) return null;
+  return whole * 10 + frac;
+}
+
+/**
+ * Calculates total flight time in integer tenths as the sum of all applicable condition fields.
+ */
+export function calculateApplicableConditionTenths(
+  conditions: {
+    dayTenths: number;
+    nightTenths: number;
+    nvgTenths: number;
+    wxTenths: number;
+    hoodTenths: number;
+    nvsTenths: number;
+  },
+  includeNvs: boolean
+): number {
+  return (
+    Math.max(0, conditions.dayTenths) +
+    Math.max(0, conditions.nightTenths) +
+    Math.max(0, conditions.nvgTenths) +
+    Math.max(0, conditions.wxTenths) +
+    Math.max(0, conditions.hoodTenths) +
+    (includeNvs ? Math.max(0, conditions.nvsTenths) : 0)
+  );
+}
+
 export function validateFlightRecord(
   record: FlightRecord,
   _defaultAircraft?: AircraftCode

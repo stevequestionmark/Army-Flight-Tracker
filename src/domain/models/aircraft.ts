@@ -1,13 +1,16 @@
-export type AircraftCode =
+export type BuiltInAircraftCode =
   | 'UH-60A'
   | 'UH-60L'
   | 'UH-60M'
   | 'UH-60V'
+  | 'HH-60L'
+  | 'HH-60M'
   | 'UH-72A'
   | 'UH-72B'
   | 'CH-47F'
   | 'AH-64D'
   | 'AH-64E'
+  | 'MV-75'
   | 'C-12'
   | 'OH-58A/C'
   | 'TH-67A'
@@ -19,6 +22,18 @@ export type AircraftCode =
   | '2B64E'
   | '2B38'
   | '2B-38/TH-67FS';
+
+/**
+ * Supports all built-in aircraft/simulator codes as well as user-defined custom aircraft designations.
+ */
+export type AircraftCode = BuiltInAircraftCode | (string & {});
+
+export interface CustomAircraftDefinition {
+  id?: number;
+  name: string;
+}
+
+export const CUSTOM_AIRCRAFT_OPTION = '__CUSTOM_AIRCRAFT__';
 
 export interface AircraftDefinition {
   code: AircraftCode;
@@ -36,11 +51,14 @@ export const AIRCRAFT_DEFINITIONS: readonly AircraftDefinition[] = [
   { code: 'UH-60L', enumKey: 'UH_60L', displayName: 'UH-60L', defaultSimVariant: '2B60L', isFlyable: true, isHistorical: false, isSimulatorOnly: false, isAH64: false },
   { code: 'UH-60M', enumKey: 'UH_60M', displayName: 'UH-60M', defaultSimVariant: '2B60M', isFlyable: true, isHistorical: false, isSimulatorOnly: false, isAH64: false },
   { code: 'UH-60V', enumKey: 'UH_60V', displayName: 'UH-60V', defaultSimVariant: '2B60M', isFlyable: true, isHistorical: false, isSimulatorOnly: false, isAH64: false },
+  { code: 'HH-60L', enumKey: 'HH_60L', displayName: 'HH-60L', defaultSimVariant: null, isFlyable: true, isHistorical: false, isSimulatorOnly: false, isAH64: false },
+  { code: 'HH-60M', enumKey: 'HH_60M', displayName: 'HH-60M', defaultSimVariant: null, isFlyable: true, isHistorical: false, isSimulatorOnly: false, isAH64: false },
   { code: 'UH-72A', enumKey: 'UH_72A', displayName: 'UH-72A', defaultSimVariant: '2B72A', isFlyable: true, isHistorical: false, isSimulatorOnly: false, isAH64: false },
   { code: 'UH-72B', enumKey: 'UH_72B', displayName: 'UH-72B', defaultSimVariant: null, isFlyable: true, isHistorical: false, isSimulatorOnly: false, isAH64: false },
   { code: 'CH-47F', enumKey: 'CH_47F', displayName: 'CH-47F', defaultSimVariant: '2B47F', isFlyable: true, isHistorical: false, isSimulatorOnly: false, isAH64: false },
   { code: 'AH-64D', enumKey: 'AH_64D', displayName: 'AH-64D', defaultSimVariant: '2B64D', isFlyable: true, isHistorical: false, isSimulatorOnly: false, isAH64: true },
   { code: 'AH-64E', enumKey: 'AH_64E', displayName: 'AH-64E', defaultSimVariant: '2B64E', isFlyable: true, isHistorical: false, isSimulatorOnly: false, isAH64: true },
+  { code: 'MV-75', enumKey: 'MV_75', displayName: 'MV-75', defaultSimVariant: null, isFlyable: true, isHistorical: false, isSimulatorOnly: false, isAH64: false },
   { code: 'C-12', enumKey: 'C_12', displayName: 'C-12', defaultSimVariant: null, isFlyable: true, isHistorical: false, isSimulatorOnly: false, isAH64: false },
 
   // Historical aircraft (retained for historical records, not selectable as new flyable aircraft)
@@ -65,8 +83,28 @@ export const AIRCRAFT_MAP: ReadonlyMap<AircraftCode, AircraftDefinition> = new M
 export const FLYABLE_AIRCRAFT: readonly AircraftDefinition[] = AIRCRAFT_DEFINITIONS.filter((d) => d.isFlyable);
 export const SIMULATOR_VARIANTS: readonly AircraftDefinition[] = AIRCRAFT_DEFINITIONS.filter((d) => d.isSimulatorOnly);
 
+export function normalizeAircraftDesignation(raw: string): string {
+  return raw.trim().replace(/\s+/g, ' ');
+}
+
+export function isBuiltInAircraft(code: string): boolean {
+  return AIRCRAFT_MAP.has(code);
+}
+
 export function getAircraftDefinition(code: AircraftCode): AircraftDefinition {
-  return AIRCRAFT_MAP.get(code) ?? AIRCRAFT_DEFINITIONS[1]; // Default fallback UH-60L
+  const builtIn = AIRCRAFT_MAP.get(code);
+  if (builtIn) return builtIn;
+  const clean = normalizeAircraftDesignation(code) || code;
+  return {
+    code: clean,
+    enumKey: clean,
+    displayName: clean,
+    defaultSimVariant: null,
+    isFlyable: true,
+    isHistorical: false,
+    isSimulatorOnly: false,
+    isAH64: false,
+  };
 }
 
 export function isAH64Aircraft(code: AircraftCode): boolean {
@@ -104,10 +142,14 @@ export function getSeriesGroup(code: AircraftCode): { label: string; types: Read
 
 /**
  * Normalizes raw aircraft text from imports, backups, or Android enum names.
+ * Optionally checks user-defined custom aircraft designations (case-insensitive).
  */
-export function parseAircraftCode(raw: string | null | undefined): AircraftCode | null {
+export function parseAircraftCode(
+  raw: string | null | undefined,
+  customAircraft?: readonly string[]
+): AircraftCode | null {
   if (!raw) return null;
-  const trimmed = raw.trim();
+  const trimmed = normalizeAircraftDesignation(raw);
   if (!trimmed) return null;
 
   const upper = trimmed.toUpperCase();
@@ -130,6 +172,10 @@ export function parseAircraftCode(raw: string | null | undefined): AircraftCode 
   if (compact.includes('2B64E')) return '2B64E';
   if (compact.includes('2B38')) return '2B38';
 
+  if (compact.includes('HH60L')) return 'HH-60L';
+  if (compact.includes('HH60M')) return 'HH-60M';
+  if (compact.includes('MV75')) return 'MV-75';
+
   if (compact.includes('UH60A') || compact === 'H60A') return 'UH-60A';
   if (compact.includes('UH60L') || compact === 'H60L') return 'UH-60L';
   if (compact.includes('UH60M') || compact === 'H60M') return 'UH-60M';
@@ -142,6 +188,16 @@ export function parseAircraftCode(raw: string | null | undefined): AircraftCode 
   if (compact.includes('C12')) return 'C-12';
   if (compact.includes('OH58') || compact.includes('H58')) return 'OH-58A/C';
   if (compact.includes('TH67') || compact.includes('H67')) return 'TH-67A';
+
+  // Match against user-defined custom aircraft (case-insensitive)
+  if (customAircraft && customAircraft.length > 0) {
+    const customMatch = customAircraft.find(
+      (name) => normalizeAircraftDesignation(name).toUpperCase() === upper
+    );
+    if (customMatch) {
+      return normalizeAircraftDesignation(customMatch);
+    }
+  }
 
   return null;
 }

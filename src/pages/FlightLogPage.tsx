@@ -9,6 +9,7 @@ import {
 import {
   AIRCRAFT_DEFINITIONS,
   isAH64Aircraft,
+  isBuiltInAircraft,
   type AircraftCode,
 } from '../domain/models/aircraft';
 import {
@@ -26,6 +27,7 @@ import { formatMilitaryDate, todayIsoDate } from '../domain/services/dateUtils';
 import {
   useAllFlights,
   useAppSettings,
+  useCustomAircraft,
   useIterationCounters,
 } from '../hooks/useTrackerData';
 import { deleteFlight, saveFlight } from '../repositories/flightRepository';
@@ -69,6 +71,7 @@ export function FlightLogPage() {
   const flights = useAllFlights();
   const appSettings = useAppSettings();
   const counters = useIterationCounters();
+  const customAircraft = useCustomAircraft();
 
   const [filter, setFilter] = useState<FlightLogFilterState>(EMPTY_FILTER);
   const [showFilters, setShowFilters] = useState(false);
@@ -87,9 +90,25 @@ export function FlightLogPage() {
   }, []);
 
   const enabledCounterNames = useMemo(() => {
-    const enabled = (counters ?? []).filter((c) => c.isEnabled).map((c) => c.name);
-    return enabled.length > 0 ? enabled : ['Hoist'];
+    if (counters === undefined) return ['Hoist'];
+    return counters.filter((c) => c.isEnabled).map((c) => c.name);
   }, [counters]);
+
+  const customAircraftNames = useMemo(
+    () => (customAircraft ?? []).map((c) => c.name),
+    [customAircraft]
+  );
+
+  // Include saved custom aircraft + any non-built-in aircraft present on historical flight records
+  const filterCustomAircraft = useMemo(() => {
+    const set = new Set<string>(customAircraftNames);
+    for (const f of flights ?? []) {
+      if (!isBuiltInAircraft(f.aircraftType)) {
+        set.add(f.aircraftType);
+      }
+    }
+    return Array.from(set).sort((a, b) => a.localeCompare(b));
+  }, [customAircraftNames, flights]);
 
   const availableMissionSymbols = useMemo(() => {
     const set = new Set<string>(MISSION_SYMBOLS.map((m) => m.code));
@@ -144,6 +163,11 @@ export function FlightLogPage() {
       return true;
     });
   }, [flights, filter]);
+
+  const filteredTotalTenths = useMemo(
+    () => filteredFlights.reduce((sum, rec) => sum + rec.totalTenths, 0),
+    [filteredFlights]
+  );
 
   const openNewFlight = () => {
     setEditingRecord({
@@ -260,6 +284,11 @@ export function FlightLogPage() {
                 {AIRCRAFT_DEFINITIONS.map((a) => (
                   <option key={a.code} value={a.code}>
                     {a.displayName}
+                  </option>
+                ))}
+                {filterCustomAircraft.map((name) => (
+                  <option key={name} value={name}>
+                    {name}
                   </option>
                 ))}
               </select>
@@ -386,9 +415,22 @@ export function FlightLogPage() {
         </section>
       )}
 
-      {/* Record Count */}
-      <div className="text-xs font-medium text-[var(--text-secondary)] px-0.5">
-        Showing {filteredFlights.length} of {flights?.length ?? 0} records
+      {/* Record Count & Filtered Total Hours Summary */}
+      <div
+        data-testid="flight-log-summary"
+        className="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-[var(--text-secondary)] px-0.5"
+      >
+        <span>
+          {filteredFlights.length} {filteredFlights.length === 1 ? 'Record' : 'Records'} |{' '}
+          <span className="text-[var(--text-primary)] tabular-nums">
+            {formatTenths(filteredTotalTenths)} Hours
+          </span>
+        </span>
+        {(hasActiveFilters || filter.searchQuery.trim().length > 0) && flights && (
+          <span className="text-[11px] font-medium">
+            Filtered from {flights.length} total
+          </span>
+        )}
       </div>
 
       {/* Flight List */}
@@ -540,6 +582,7 @@ export function FlightLogPage() {
         <FlightEntryModal
           initialRecord={editingRecord}
           defaultAircraft={appSettings.defaultAircraft}
+          customAircraftNames={customAircraftNames}
           iterationCounterNames={enabledCounterNames}
           onSave={async (rec) => {
             await saveFlight(rec);

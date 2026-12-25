@@ -395,7 +395,7 @@ export function calculateAH64SemiannualSimProgress(
 ): AH64SemiannualSimProgress | null {
   if (!isAH64Aircraft(defaultAircraft)) return null;
 
-  const reqTotal = settings.semiannualSimHours ?? 15.0;
+  const reqTotal = settings.semiannualSimHours ?? 0;
   const reqFront = settings.ah64FrontSeatSimHours;
   const reqBack = settings.ah64BackSeatSimHours;
 

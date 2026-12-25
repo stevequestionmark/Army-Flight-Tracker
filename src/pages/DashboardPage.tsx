@@ -111,6 +111,16 @@ export function DashboardPage() {
   } = data;
 
   const isAH64 = isAH64Aircraft(appSettings.defaultAircraft);
+  const hasConfiguredSemiannual =
+    semiannualProgress.requiredTotalHours > 0 ||
+    (!semiannualProgress.isNightAnnual && semiannualProgress.requiredNightHours > 0) ||
+    semiannualProgress.requiredNvgHours > 0 ||
+    semiannualProgress.requiredHWxHours > 0 ||
+    semiannualProgress.requiredWxHours > 0 ||
+    semiannualProgress.requiredHoodHours > 0 ||
+    (isAH64 &&
+      (semiannualProgress.requiredFrontSeatFlightHours > 0 ||
+        semiannualProgress.requiredBackSeatFlightHours > 0));
   const summaryTab = appSettings.grandTotalScope;
   const semiStart = formatMilitaryDate(semiannualProgress.semiannualPeriod.startDate);
   const semiEnd = formatMilitaryDate(semiannualProgress.semiannualPeriod.endDate);
@@ -140,83 +150,110 @@ export function DashboardPage() {
               {semiStart} – {semiEnd}
             </p>
           </div>
-          <StatusBadge
-            status={semiannualProgress.isAllSemiannualMet ? 'CURRENT' : 'WARNING'}
-            label={semiannualProgress.isAllSemiannualMet ? 'MET' : 'IN PROGRESS'}
-          />
+          {hasConfiguredSemiannual ? (
+            <StatusBadge
+              status={semiannualProgress.isAllSemiannualMet ? 'CURRENT' : 'WARNING'}
+              label={semiannualProgress.isAllSemiannualMet ? 'MET' : 'IN PROGRESS'}
+            />
+          ) : (
+            <StatusBadge status="NEUTRAL" label="NOT CONFIGURED" />
+          )}
         </div>
 
-        <div className="divide-y divide-[var(--border-subtle)]">
-          <RequirementRow
-            label="Total Semiannual Hours"
-            current={semiannualProgress.totalCreditedHours}
-            required={semiannualProgress.requiredTotalHours}
-            isMet={semiannualProgress.isTotalHoursMet}
-            subLabel={simCreditNote}
-          />
-
-          {!semiannualProgress.isNightAnnual && semiannualProgress.requiredNightHours > 0 && (
-            <RequirementRow
-              label="Night Hours"
-              current={semiannualProgress.nightHours}
-              required={semiannualProgress.requiredNightHours}
-              isMet={semiannualProgress.isNightMet}
-            />
-          )}
-
-          {semiannualProgress.requiredNvgHours > 0 && (
-            <RequirementRow
-              label="NVG Hours"
-              current={semiannualProgress.nvgHours}
-              required={semiannualProgress.requiredNvgHours}
-              isMet={semiannualProgress.isNvgMet}
-            />
-          )}
-
-          {semiannualProgress.requiredHWxHours > 0 && (
-            <RequirementRow
-              label={`H/Wx Hours (H: ${formatHours(semiannualProgress.hoodHours)} | Wx: ${formatHours(semiannualProgress.wxHours)})`}
-              current={semiannualProgress.hWxHours}
-              required={semiannualProgress.requiredHWxHours}
-              isMet={semiannualProgress.isHWxMet}
-            />
-          )}
-
-          {semiannualProgress.requiredWxHours > 0 && (
-            <RequirementRow
-              label="Weather (Wx) Hours"
-              current={semiannualProgress.wxHours}
-              required={semiannualProgress.requiredWxHours}
-              isMet={semiannualProgress.isWxMet}
-            />
-          )}
-
-          {semiannualProgress.requiredHoodHours > 0 && (
-            <RequirementRow
-              label="Hood Hours"
-              current={semiannualProgress.hoodHours}
-              required={semiannualProgress.requiredHoodHours}
-              isMet={semiannualProgress.isHoodMet}
-            />
-          )}
-
-          {isAH64 && (
-            <>
+        {!hasConfiguredSemiannual ? (
+          <div className="space-y-1.5 text-xs text-[var(--text-secondary)]">
+            <div className="flex items-baseline justify-between gap-3 text-sm">
+              <span className="font-medium text-[var(--text-primary)]">
+                Period Hours Logged
+              </span>
+              <span className="font-bold tabular-nums text-[var(--text-primary)]">
+                {formatHours(semiannualProgress.totalCreditedHours)} hrs
+              </span>
+            </div>
+            <p>{simCreditNote}</p>
+            <p>
+              No semiannual requirements are configured for {appSettings.defaultAircraft}. Configure custom minimums in Settings if desired.
+            </p>
+          </div>
+        ) : (
+          <div className="divide-y divide-[var(--border-subtle)]">
+            {semiannualProgress.requiredTotalHours > 0 && (
               <RequirementRow
-                label="AH-64 Front Seat Flight"
-                current={semiannualProgress.frontSeatFlightHours}
-                required={semiannualProgress.requiredFrontSeatFlightHours}
-                isMet={semiannualProgress.isFrontSeatFlightMet}
+                label="Total Semiannual Hours"
+                current={semiannualProgress.totalCreditedHours}
+                required={semiannualProgress.requiredTotalHours}
+                isMet={semiannualProgress.isTotalHoursMet}
+                subLabel={simCreditNote}
               />
+            )}
+
+            {!semiannualProgress.isNightAnnual && semiannualProgress.requiredNightHours > 0 && (
               <RequirementRow
-                label="AH-64 Back Seat Flight"
-                current={semiannualProgress.backSeatFlightHours}
-                required={semiannualProgress.requiredBackSeatFlightHours}
-                isMet={semiannualProgress.isBackSeatFlightMet}
+                label="Night Hours"
+                current={semiannualProgress.nightHours}
+                required={semiannualProgress.requiredNightHours}
+                isMet={semiannualProgress.isNightMet}
               />
-            </>
-          )}
-        </div>
+            )}
+
+            {semiannualProgress.requiredNvgHours > 0 && (
+              <RequirementRow
+                label="NVG Hours"
+                current={semiannualProgress.nvgHours}
+                required={semiannualProgress.requiredNvgHours}
+                isMet={semiannualProgress.isNvgMet}
+              />
+            )}
+
+            {semiannualProgress.requiredHWxHours > 0 && (
+              <RequirementRow
+                label={`H/Wx Hours (H: ${formatHours(semiannualProgress.hoodHours)} | Wx: ${formatHours(semiannualProgress.wxHours)})`}
+                current={semiannualProgress.hWxHours}
+                required={semiannualProgress.requiredHWxHours}
+                isMet={semiannualProgress.isHWxMet}
+              />
+            )}
+
+            {semiannualProgress.requiredWxHours > 0 && (
+              <RequirementRow
+                label="Weather (Wx) Hours"
+                current={semiannualProgress.wxHours}
+                required={semiannualProgress.requiredWxHours}
+                isMet={semiannualProgress.isWxMet}
+              />
+            )}
+
+            {semiannualProgress.requiredHoodHours > 0 && (
+              <RequirementRow
+                label="Hood Hours"
+                current={semiannualProgress.hoodHours}
+                required={semiannualProgress.requiredHoodHours}
+                isMet={semiannualProgress.isHoodMet}
+              />
+            )}
+
+            {isAH64 && (
+              <>
+                {semiannualProgress.requiredFrontSeatFlightHours > 0 && (
+                  <RequirementRow
+                    label="AH-64 Front Seat Flight"
+                    current={semiannualProgress.frontSeatFlightHours}
+                    required={semiannualProgress.requiredFrontSeatFlightHours}
+                    isMet={semiannualProgress.isFrontSeatFlightMet}
+                  />
+                )}
+                {semiannualProgress.requiredBackSeatFlightHours > 0 && (
+                  <RequirementRow
+                    label="AH-64 Back Seat Flight"
+                    current={semiannualProgress.backSeatFlightHours}
+                    required={semiannualProgress.requiredBackSeatFlightHours}
+                    isMet={semiannualProgress.isBackSeatFlightMet}
+                  />
+                )}
+              </>
+            )}
+          </div>
+        )}
       </section>
 
       {/* AH-64 Semiannual Simulator Card (strictly separate from Annual Night) */}
@@ -237,24 +274,30 @@ export function DashboardPage() {
           </div>
 
           <div className="divide-y divide-[var(--border-subtle)]">
-            <RequirementRow
-              label="Total Simulator Time"
-              current={ah64SimProgress.totalSimHours}
-              required={ah64SimProgress.requiredTotalSimHours}
-              isMet={ah64SimProgress.isTotalSimMet}
-            />
-            <RequirementRow
-              label={`Front Seat Simulator (min ${formatHours(ah64SimProgress.requiredFrontSeatSimHours)}h)`}
-              current={ah64SimProgress.frontSeatSimHours}
-              required={ah64SimProgress.requiredFrontSeatSimHours}
-              isMet={ah64SimProgress.isFrontSeatSimMet}
-            />
-            <RequirementRow
-              label={`Back Seat Simulator (min ${formatHours(ah64SimProgress.requiredBackSeatSimHours)}h)`}
-              current={ah64SimProgress.backSeatSimHours}
-              required={ah64SimProgress.requiredBackSeatSimHours}
-              isMet={ah64SimProgress.isBackSeatSimMet}
-            />
+            {ah64SimProgress.requiredTotalSimHours > 0 && (
+              <RequirementRow
+                label="Total Simulator Time"
+                current={ah64SimProgress.totalSimHours}
+                required={ah64SimProgress.requiredTotalSimHours}
+                isMet={ah64SimProgress.isTotalSimMet}
+              />
+            )}
+            {ah64SimProgress.requiredFrontSeatSimHours > 0 && (
+              <RequirementRow
+                label={`Front Seat Simulator (min ${formatHours(ah64SimProgress.requiredFrontSeatSimHours)}h)`}
+                current={ah64SimProgress.frontSeatSimHours}
+                required={ah64SimProgress.requiredFrontSeatSimHours}
+                isMet={ah64SimProgress.isFrontSeatSimMet}
+              />
+            )}
+            {ah64SimProgress.requiredBackSeatSimHours > 0 && (
+              <RequirementRow
+                label={`Back Seat Simulator (min ${formatHours(ah64SimProgress.requiredBackSeatSimHours)}h)`}
+                current={ah64SimProgress.backSeatSimHours}
+                required={ah64SimProgress.requiredBackSeatSimHours}
+                isMet={ah64SimProgress.isBackSeatSimMet}
+              />
+            )}
           </div>
         </section>
       )}

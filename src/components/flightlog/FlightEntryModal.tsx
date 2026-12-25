@@ -1,10 +1,12 @@
 import { useState } from 'react';
-import { Trash2 } from 'lucide-react';
+import { Plus, Trash2 } from 'lucide-react';
 import {
+  CUSTOM_AIRCRAFT_OPTION,
   FLYABLE_AIRCRAFT,
   getAircraftDefinition,
   getPrimaryFlyableForSimulator,
   isAH64Aircraft,
+  isBuiltInAircraft,
   isSimulatorOnlyAircraft,
   SIMULATOR_VARIANTS,
   type AircraftCode,
@@ -19,13 +21,19 @@ import {
   type RecordType,
   type SeatPosition,
 } from '../../domain/models/aviation';
-import { validateFlightRecord } from '../../domain/services/flightValidationService';
+import {
+  calculateApplicableConditionTenths,
+  parseTenthsInput,
+  validateFlightRecord,
+} from '../../domain/services/flightValidationService';
+import { addCustomAircraft } from '../../repositories/aircraftRepository';
 import { DateInput } from '../common/DateInput';
 import { Modal } from '../common/Modal';
 
 interface FlightEntryModalProps {
   initialRecord: FlightRecord;
   defaultAircraft: AircraftCode;
+  customAircraftNames: readonly string[];
   iterationCounterNames: readonly string[];
   onSave: (record: FlightRecord) => Promise<void>;
   onRequestDelete?: (record: FlightRecord) => void;
@@ -36,17 +44,10 @@ function tenthsToInput(tenths: number): string {
   return tenths > 0 ? formatTenths(tenths) : '';
 }
 
-function parseInputToTenths(raw: string): number {
-  const trimmed = raw.trim();
-  if (!trimmed) return 0;
-  const num = Number(trimmed);
-  if (!Number.isFinite(num)) return -1;
-  return Math.round(num * 10);
-}
-
 export function FlightEntryModal({
   initialRecord,
   defaultAircraft,
+  customAircraftNames,
   iterationCounterNames,
   onSave,
   onRequestDelete,
@@ -57,6 +58,9 @@ export function FlightEntryModal({
   const [date, setDate] = useState<string>(initialRecord.date);
   const [recordType, setRecordType] = useState<RecordType>(initialRecord.recordType);
   const [aircraftType, setAircraftType] = useState<AircraftCode>(initialRecord.aircraftType);
+  const [showCustomAircraftInput, setShowCustomAircraftInput] = useState(false);
+  const [customAircraftDraft, setCustomAircraftDraft] = useState('');
+  const [customAircraftError, setCustomAircraftError] = useState<string | null>(null);
   const [customSimulatorName, setCustomSimulatorName] = useState<string>(
     initialRecord.customSimulatorName ?? ''
   );
@@ -64,7 +68,6 @@ export function FlightEntryModal({
   const [dutyPosition, setDutyPosition] = useState<DutyPositionCode>(initialRecord.dutyPosition);
   const [missionSymbol, setMissionSymbol] = useState<string>(initialRecord.missionSymbol || 'T');
 
-  const [totalText, setTotalText] = useState<string>(() => tenthsToInput(initialRecord.totalTenths));
   const [dayText, setDayText] = useState<string>(() => tenthsToInput(initialRecord.dayTenths));
   const [nightText, setNightText] = useState<string>(() => tenthsToInput(initialRecord.nightTenths));
   const [nvgText, setNvgText] = useState<string>(() => tenthsToInput(initialRecord.nvgTenths));
@@ -73,6 +76,7 @@ export function FlightEntryModal({
   const [nvsText, setNvsText] = useState<string>(() => tenthsToInput(initialRecord.nvsTenths));
 
   const showAH64Controls = isAH64Aircraft(defaultAircraft) || isAH64Aircraft(aircraftType);
+  const includeNvsCondition = showAH64Controls && isAH64Aircraft(aircraftType);
 
   const [seatPosition, setSeatPosition] = useState<SeatPosition>(() => {
     if (initialRecord.seatPosition !== 'NONE') return initialRecord.seatPosition;
@@ -99,34 +103,48 @@ export function FlightEntryModal({
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
 
-  // Determine whether the current simulator entry uses an unmapped aircraft (e.g., UH-72B or C-12)
+  // Determine whether the current simulator entry uses an unmapped aircraft (e.g., HH-60L/M, MV-75, UH-72B, C-12, or custom)
   const currentAcftDef = getAircraftDefinition(aircraftType);
   const isUnmappedSimulator =
     recordType === 'SIMULATOR' &&
     !currentAcftDef.isSimulatorOnly &&
     currentAcftDef.defaultSimVariant === null;
 
-  // Integer-tenths live check (zero floating-point drift)
-  const totalTenths = parseInputToTenths(totalText);
-  const dayTenths = parseInputToTenths(dayText);
-  const nightTenths = parseInputToTenths(nightText);
-  const nvgTenths = parseInputToTenths(nvgText);
-  const wxTenths = parseInputToTenths(wxText);
-  const hoodTenths = parseInputToTenths(hoodText);
-  const nvsTenths = showAH64Controls ? parseInputToTenths(nvsText) : initialRecord.nvsTenths;
+  // Strict integer-tenths parsing and automatic total calculation (zero floating-point arithmetic)
+  const parsedDay = parseTenthsInput(dayText);
+  const parsedNight = parseTenthsInput(nightText);
+  const parsedNvg = parseTenthsInput(nvgText);
+  const parsedWx = parseTenthsInput(wxText);
+  const parsedHood = parseTenthsInput(hoodText);
+  const parsedNvs = includeNvsCondition ? parseTenthsInput(nvsText) : 0;
 
-  const conditionSumTenths =
-    Math.max(0, dayTenths) +
-    Math.max(0, nightTenths) +
-    Math.max(0, nvgTenths) +
-    Math.max(0, wxTenths) +
-    Math.max(0, hoodTenths) +
-    Math.max(0, showAH64Controls ? nvsTenths : 0);
+  const hasInvalidCondition =
+    parsedDay === null ||
+    parsedNight === null ||
+    parsedNvg === null ||
+    parsedWx === null ||
+    parsedHood === null ||
+    (includeNvsCondition && parsedNvs === null);
 
-  const isConditionExceeded = totalTenths > 0 && conditionSumTenths > totalTenths;
+  const calculatedTotalTenths = calculateApplicableConditionTenths(
+    {
+      dayTenths: parsedDay ?? 0,
+      nightTenths: parsedNight ?? 0,
+      nvgTenths: parsedNvg ?? 0,
+      wxTenths: parsedWx ?? 0,
+      hoodTenths: parsedHood ?? 0,
+      nvsTenths: parsedNvs ?? 0,
+    },
+    includeNvsCondition
+  );
+
+  const hasLegacyTotalDifference =
+    isEditing && !hasInvalidCondition && initialRecord.totalTenths !== calculatedTotalTenths;
 
   const handleRecordTypeChange = (nextType: RecordType) => {
     setRecordType(nextType);
+    setShowCustomAircraftInput(false);
+    setCustomAircraftError(null);
     if (nextType === 'SIMULATOR') {
       if (!tailNumber.trim()) setTailNumber('SIM');
       const def = getAircraftDefinition(aircraftType);
@@ -144,30 +162,80 @@ export function FlightEntryModal({
     }
   };
 
+  const handleAddCustomAircraft = async () => {
+    setCustomAircraftError(null);
+    const res = await addCustomAircraft(customAircraftDraft);
+    if (!res.ok) {
+      setCustomAircraftError(res.message);
+      return;
+    }
+    setAircraftType(res.code);
+    if (isAH64Aircraft(res.code) && seatPosition === 'NONE') {
+      setSeatPosition('FRONT_SEAT');
+    }
+    setCustomAircraftDraft('');
+    setShowCustomAircraftInput(false);
+  };
+
+  // Deduplicated custom aircraft options for dropdowns (include saved custom + current non-built-in aircraft)
+  const availableCustomAircraft = Array.from(
+    new Set([
+      ...customAircraftNames,
+      ...(!isBuiltInAircraft(aircraftType) ? [aircraftType] : []),
+    ])
+  ).sort((a, b) => a.localeCompare(b));
+
+  // Unmapped built-in flyable aircraft eligible for custom simulator selection
+  const unmappedBuiltInAircraft = FLYABLE_AIRCRAFT.filter((a) => a.defaultSimVariant === null);
+
   // Options for aircraft dropdown: keep historical aircraft visible if editing a historical record
   const aircraftChoices =
     recordType === 'SIMULATOR'
       ? SIMULATOR_VARIANTS
       : [
           ...FLYABLE_AIRCRAFT,
-          ...(isEditing && !currentAcftDef.isFlyable && !currentAcftDef.isSimulatorOnly
-            ? [currentAcftDef]
-            : []),
+          ...(isEditing && currentAcftDef.isHistorical ? [currentAcftDef] : []),
         ];
 
   const handleSubmit = async () => {
     setErrorMessage(null);
 
+    // Recalculate directly from current condition inputs on save so a stale total can never be persisted
+    const finalDay = parseTenthsInput(dayText);
+    const finalNight = parseTenthsInput(nightText);
+    const finalNvg = parseTenthsInput(nvgText);
+    const finalWx = parseTenthsInput(wxText);
+    const finalHood = parseTenthsInput(hoodText);
+    const finalNvsInput = includeNvsCondition ? parseTenthsInput(nvsText) : 0;
+
     if (
-      totalTenths < 0 ||
-      dayTenths < 0 ||
-      nightTenths < 0 ||
-      nvgTenths < 0 ||
-      wxTenths < 0 ||
-      hoodTenths < 0 ||
-      (showAH64Controls && nvsTenths < 0)
+      finalDay === null ||
+      finalNight === null ||
+      finalNvg === null ||
+      finalWx === null ||
+      finalHood === null ||
+      finalNvsInput === null
     ) {
-      setErrorMessage('Flight and condition times must be valid nonnegative numbers.');
+      setErrorMessage(
+        'Condition times must be nonnegative numbers in tenths of an hour (e.g., 1.5).'
+      );
+      return;
+    }
+
+    const finalTotalTenths = calculateApplicableConditionTenths(
+      {
+        dayTenths: finalDay,
+        nightTenths: finalNight,
+        nvgTenths: finalNvg,
+        wxTenths: finalWx,
+        hoodTenths: finalHood,
+        nvsTenths: finalNvsInput,
+      },
+      includeNvsCondition
+    );
+
+    if (finalTotalTenths <= 0) {
+      setErrorMessage('Enter at least 0.1 hours in one or more condition fields.');
       return;
     }
 
@@ -178,11 +246,11 @@ export function FlightEntryModal({
         : 'NONE'
       : initialRecord.seatPosition;
 
-    const preservedNvs = showAH64Controls
-      ? isAH64Aircraft(aircraftType)
-        ? nvsTenths
-        : 0
-      : initialRecord.nvsTenths;
+    const preservedNvs = includeNvsCondition
+      ? finalNvsInput
+      : showAH64Controls
+        ? 0
+        : initialRecord.nvsTenths;
 
     const cleanIterations: Record<string, number> = {};
     for (const [k, v] of Object.entries(iterations)) {
@@ -194,16 +262,16 @@ export function FlightEntryModal({
       date,
       recordType,
       aircraftType,
-      customSimulatorName: recordType === 'SIMULATOR' ? customSimulatorName.trim() : '',
+      customSimulatorName: isUnmappedSimulator ? customSimulatorName.trim() : '',
       tailNumber: tailNumber.trim(),
       dutyPosition,
       missionSymbol: missionSymbol.trim().toUpperCase() || 'T',
-      totalTenths,
-      dayTenths,
-      nightTenths,
-      nvgTenths,
-      wxTenths,
-      hoodTenths,
+      totalTenths: finalTotalTenths,
+      dayTenths: finalDay,
+      nightTenths: finalNight,
+      nvgTenths: finalNvg,
+      wxTenths: finalWx,
+      hoodTenths: finalHood,
       nvsTenths: preservedNvs,
       seatPosition: preservedSeat,
       isExtension,
@@ -345,15 +413,39 @@ export function FlightEntryModal({
             <select
               id="flight-sim-base-acft"
               value={aircraftType}
-              onChange={(e) => setAircraftType(e.target.value as AircraftCode)}
+              onChange={(e) => {
+                const nextAcft = e.target.value as AircraftCode;
+                if (nextAcft === CUSTOM_AIRCRAFT_OPTION) {
+                  setShowCustomAircraftInput(true);
+                  setCustomAircraftError(null);
+                  return;
+                }
+                setAircraftType(nextAcft);
+                if (isSimulatorOnlyAircraft(nextAcft)) {
+                  setCustomSimulatorName('');
+                }
+                if (isAH64Aircraft(nextAcft) && seatPosition === 'NONE') {
+                  setSeatPosition('FRONT_SEAT');
+                }
+              }}
               className="input-field"
             >
-              <option value={aircraftType}>{aircraftType} (Custom Simulator)</option>
+              {unmappedBuiltInAircraft.map((a) => (
+                <option key={a.code} value={a.code}>
+                  {a.displayName} (Custom Simulator)
+                </option>
+              ))}
+              {availableCustomAircraft.map((name) => (
+                <option key={name} value={name}>
+                  {name} (Custom Simulator)
+                </option>
+              ))}
               {SIMULATOR_VARIANTS.map((sim) => (
                 <option key={sim.code} value={sim.code}>
                   {sim.displayName}
                 </option>
               ))}
+              <option value={CUSTOM_AIRCRAFT_OPTION}>Custom Aircraft...</option>
             </select>
           </div>
         </div>
@@ -370,6 +462,11 @@ export function FlightEntryModal({
             value={aircraftType}
             onChange={(e) => {
               const nextAcft = e.target.value as AircraftCode;
+              if (nextAcft === CUSTOM_AIRCRAFT_OPTION) {
+                setShowCustomAircraftInput(true);
+                setCustomAircraftError(null);
+                return;
+              }
               setAircraftType(nextAcft);
               if (isAH64Aircraft(nextAcft) && seatPosition === 'NONE') {
                 setSeatPosition('FRONT_SEAT');
@@ -382,13 +479,83 @@ export function FlightEntryModal({
                 {acft.displayName}
               </option>
             ))}
+            {recordType === 'AIRCRAFT' &&
+              availableCustomAircraft.map((name) => (
+                <option key={name} value={name}>
+                  {name}
+                </option>
+              ))}
             {recordType === 'SIMULATOR' && (
               <>
-                <option value="UH-72B">UH-72B (Custom Simulator)</option>
-                <option value="C-12">C-12 (Custom Simulator)</option>
+                {unmappedBuiltInAircraft.map((a) => (
+                  <option key={a.code} value={a.code}>
+                    {a.displayName} (Custom Simulator)
+                  </option>
+                ))}
+                {availableCustomAircraft.map((name) => (
+                  <option key={name} value={name}>
+                    {name} (Custom Simulator)
+                  </option>
+                ))}
               </>
             )}
+            <option value={CUSTOM_AIRCRAFT_OPTION}>Custom Aircraft...</option>
           </select>
+        </div>
+      )}
+
+      {/* Inline Custom Aircraft Designation Entry */}
+      {showCustomAircraftInput && (
+        <div className="rounded-xl border border-[var(--accent-primary)] bg-[var(--bg-card-subtle)] p-3 space-y-2">
+          <label
+            htmlFor="flight-new-custom-aircraft"
+            className="block text-xs font-bold text-[var(--text-primary)]"
+          >
+            Enter Custom Aircraft Designation
+          </label>
+          <div className="flex items-center gap-2">
+            <input
+              id="flight-new-custom-aircraft"
+              type="text"
+              value={customAircraftDraft}
+              onChange={(e) => {
+                setCustomAircraftDraft(e.target.value);
+                if (customAircraftError) setCustomAircraftError(null);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  void handleAddCustomAircraft();
+                }
+              }}
+              placeholder="e.g., UH-1H, Bell 407, C-172"
+              className="input-field flex-1"
+            />
+            <button
+              type="button"
+              onClick={() => void handleAddCustomAircraft()}
+              className="btn-primary px-3 py-2 text-xs shrink-0"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              Add
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setShowCustomAircraftInput(false);
+                setCustomAircraftDraft('');
+                setCustomAircraftError(null);
+              }}
+              className="btn-secondary px-2.5 py-2 text-xs shrink-0"
+            >
+              Cancel
+            </button>
+          </div>
+          {customAircraftError && (
+            <p className="text-xs font-semibold text-[var(--status-red)]">
+              {customAircraftError}
+            </p>
+          )}
         </div>
       )}
 
@@ -479,35 +646,11 @@ export function FlightEntryModal({
         </div>
       )}
 
-      {/* Total Flight Time */}
-      <div>
-        <label
-          htmlFor="flight-total-time"
-          className="block text-xs font-semibold text-[var(--text-secondary)] mb-1"
-        >
-          Total Flight Time (Hours, e.g. 1.5) *
-        </label>
-        <input
-          id="flight-total-time"
-          type="number"
-          inputMode="decimal"
-          step="0.1"
-          min="0"
-          value={totalText}
-          onChange={(e) => setTotalText(e.target.value)}
-          placeholder="0.0"
-          className="input-field"
-        />
-      </div>
-
       {/* Conditions Breakdown */}
       <div className="space-y-2">
         <div className="flex items-center justify-between">
           <span className="text-xs font-bold text-[var(--text-secondary)]">
-            Flight Conditions (Mutually Exclusive)
-          </span>
-          <span className="text-[11px] font-semibold tabular-nums text-[var(--text-secondary)]">
-            Sum: {formatTenths(conditionSumTenths)}h
+            Flight Conditions (Hours, e.g. 1.5) *
           </span>
         </div>
 
@@ -518,14 +661,13 @@ export function FlightEntryModal({
             </label>
             <input
               id="cond-day"
-              type="number"
+              type="text"
               inputMode="decimal"
-              step="0.1"
-              min="0"
               value={dayText}
               onChange={(e) => setDayText(e.target.value)}
               placeholder="0.0"
-              className="input-field"
+              aria-invalid={parsedDay === null}
+              className={`input-field ${parsedDay === null ? '!border-[var(--status-red)]' : ''}`}
             />
           </div>
 
@@ -535,14 +677,13 @@ export function FlightEntryModal({
             </label>
             <input
               id="cond-night"
-              type="number"
+              type="text"
               inputMode="decimal"
-              step="0.1"
-              min="0"
               value={nightText}
               onChange={(e) => setNightText(e.target.value)}
               placeholder="0.0"
-              className="input-field"
+              aria-invalid={parsedNight === null}
+              className={`input-field ${parsedNight === null ? '!border-[var(--status-red)]' : ''}`}
             />
           </div>
 
@@ -552,14 +693,13 @@ export function FlightEntryModal({
             </label>
             <input
               id="cond-nvg"
-              type="number"
+              type="text"
               inputMode="decimal"
-              step="0.1"
-              min="0"
               value={nvgText}
               onChange={(e) => setNvgText(e.target.value)}
               placeholder="0.0"
-              className="input-field"
+              aria-invalid={parsedNvg === null}
+              className={`input-field ${parsedNvg === null ? '!border-[var(--status-red)]' : ''}`}
             />
           </div>
 
@@ -569,14 +709,13 @@ export function FlightEntryModal({
             </label>
             <input
               id="cond-wx"
-              type="number"
+              type="text"
               inputMode="decimal"
-              step="0.1"
-              min="0"
               value={wxText}
               onChange={(e) => setWxText(e.target.value)}
               placeholder="0.0"
-              className="input-field"
+              aria-invalid={parsedWx === null}
+              className={`input-field ${parsedWx === null ? '!border-[var(--status-red)]' : ''}`}
             />
           </div>
 
@@ -586,40 +725,63 @@ export function FlightEntryModal({
             </label>
             <input
               id="cond-hood"
-              type="number"
+              type="text"
               inputMode="decimal"
-              step="0.1"
-              min="0"
               value={hoodText}
               onChange={(e) => setHoodText(e.target.value)}
               placeholder="0.0"
-              className="input-field"
+              aria-invalid={parsedHood === null}
+              className={`input-field ${parsedHood === null ? '!border-[var(--status-red)]' : ''}`}
             />
           </div>
 
-          {showAH64Controls && isAH64Aircraft(aircraftType) && (
+          {includeNvsCondition && (
             <div>
               <label htmlFor="cond-nvs" className="block text-[11px] font-semibold text-[var(--text-secondary)] mb-0.5">
                 NVS (NS)
               </label>
               <input
                 id="cond-nvs"
-                type="number"
+                type="text"
                 inputMode="decimal"
-                step="0.1"
-                min="0"
                 value={nvsText}
                 onChange={(e) => setNvsText(e.target.value)}
                 placeholder="0.0"
-                className="input-field"
+                aria-invalid={parsedNvs === null}
+                className={`input-field ${parsedNvs === null ? '!border-[var(--status-red)]' : ''}`}
               />
             </div>
           )}
         </div>
 
-        {isConditionExceeded && (
+        {/* Read-Only Automatically Calculated Total Flight Time */}
+        <div className="rounded-xl bg-[var(--bg-card-subtle)] border border-[var(--border-subtle)] px-3.5 py-2.5 flex items-center justify-between gap-2">
+          <div>
+            <div className="text-xs font-bold text-[var(--text-primary)]">
+              Total Flight Time
+            </div>
+            <div className="text-[11px] text-[var(--text-secondary)]">
+              Automatically calculated from condition times
+            </div>
+          </div>
+          <output
+            data-testid="calculated-total-time"
+            aria-label="Calculated Total Flight Time"
+            className="text-base font-extrabold tabular-nums text-[var(--accent-primary)] shrink-0"
+          >
+            {formatTenths(calculatedTotalTenths)} hrs
+          </output>
+        </div>
+
+        {hasInvalidCondition && (
           <p className="text-xs font-bold text-[var(--status-red)]">
-            Condition sum ({formatTenths(conditionSumTenths)}h) exceeds total time ({formatTenths(totalTenths)}h).
+            Enter nonnegative condition times in tenths of an hour (e.g., 1.5).
+          </p>
+        )}
+
+        {hasLegacyTotalDifference && (
+          <p className="text-[11px] text-[var(--text-secondary)]">
+            Previously stored total was {formatTenths(initialRecord.totalTenths)} hrs. Saving will update the total to match the condition sum ({formatTenths(calculatedTotalTenths)} hrs).
           </p>
         )}
       </div>

@@ -1,7 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { getPrimaryFlyableForSimulator } from '../models/aircraft';
+import {
+  FLYABLE_AIRCRAFT,
+  getAircraftDefinition,
+  getAirframeRequirementDefaults,
+  getPrimaryFlyableForSimulator,
+  getSeriesGroup,
+  parseAircraftCode,
+} from '../models/aircraft';
 import type { FlightRecord } from '../models/aviation';
-import { validateFlightRecord } from '../services/flightValidationService';
+import {
+  calculateApplicableConditionTenths,
+  parseTenthsInput,
+  validateFlightRecord,
+} from '../services/flightValidationService';
 
 function validFlight(overrides: Partial<FlightRecord> = {}): FlightRecord {
   return {
@@ -83,5 +94,70 @@ describe('FlightValidationService', () => {
     expect(getPrimaryFlyableForSimulator('2B60L', 'UH-60L')).toBe('UH-60L');
     expect(getPrimaryFlyableForSimulator('2B60M', 'UH-60V')).toBe('UH-60V');
     expect(getPrimaryFlyableForSimulator('2B64E', 'UH-60L')).toBe('AH-64E');
+  });
+
+  it('includes HH-60L, HH-60M, MV-75 and custom aircraft without assigning inappropriate minimums or series groups', () => {
+    const flyableCodes = FLYABLE_AIRCRAFT.map((a) => a.code);
+    expect(flyableCodes).toContain('HH-60L');
+    expect(flyableCodes).toContain('HH-60M');
+    expect(flyableCodes).toContain('MV-75');
+
+    // None of HH-60L, HH-60M, MV-75, or custom aircraft should inherit UH-60 requirements
+    for (const code of ['HH-60L', 'HH-60M', 'MV-75', 'UH-1H'] as const) {
+      const defaults = getAirframeRequirementDefaults(code);
+      expect(defaults.semiannualTotalHours).toBe(0);
+      expect(defaults.semiannualNvgHours).toBe(0);
+      expect(defaults.semiannualHWxHours).toBe(0);
+      expect(defaults.semiannualNightHours).toBe(0);
+      expect(defaults.annualSimHours).toBeNull();
+      expect(defaults.semiannualSimHours).toBeNull();
+      expect(getSeriesGroup(code).label).toBe(code);
+      expect(Array.from(getSeriesGroup(code).types)).toEqual([code]);
+    }
+
+    // Existing aircraft defaults remain untouched
+    expect(getAirframeRequirementDefaults('UH-60L').semiannualTotalHours).toBe(48.0);
+    expect(getAirframeRequirementDefaults('AH-64E').semiannualTotalHours).toBe(70.0);
+
+    // Custom aircraft definition is neutral and does not fall back to UH-60L
+    const customDef = getAircraftDefinition('Bell 407');
+    expect(customDef.code).toBe('Bell 407');
+    expect(customDef.displayName).toBe('Bell 407');
+    expect(customDef.defaultSimVariant).toBeNull();
+    expect(customDef.isAH64).toBe(false);
+
+    // parseAircraftCode recognizes new built-ins and saved custom aircraft
+    expect(parseAircraftCode('HH60L')).toBe('HH-60L');
+    expect(parseAircraftCode('HH-60M')).toBe('HH-60M');
+    expect(parseAircraftCode('MV75')).toBe('MV-75');
+    expect(parseAircraftCode('bell 407', ['Bell 407'])).toBe('Bell 407');
+    expect(parseAircraftCode('UNKNOWN-99', ['Bell 407'])).toBeNull();
+  });
+
+  it('parses condition times in exact integer tenths and auto-calculates total flight time without floating-point drift', () => {
+    expect(parseTenthsInput('')).toBe(0);
+    expect(parseTenthsInput('   ')).toBe(0);
+    expect(parseTenthsInput('2')).toBe(20);
+    expect(parseTenthsInput('1.5')).toBe(15);
+    expect(parseTenthsInput('.8')).toBe(8);
+    expect(parseTenthsInput('0.0')).toBe(0);
+
+    // Reject negative, malformed, or sub-tenth values
+    expect(parseTenthsInput('-1.0')).toBeNull();
+    expect(parseTenthsInput('1.25')).toBeNull();
+    expect(parseTenthsInput('abc')).toBeNull();
+
+    // 0.1 + 0.2 + 0.3 + 0.4 + 0.5 = 1.5 (15 tenths) with zero floating-point drift
+    const nonAh64Total = calculateApplicableConditionTenths(
+      { dayTenths: 1, nightTenths: 2, nvgTenths: 3, wxTenths: 4, hoodTenths: 5, nvsTenths: 9 },
+      false
+    );
+    expect(nonAh64Total).toBe(15);
+
+    const ah64Total = calculateApplicableConditionTenths(
+      { dayTenths: 1, nightTenths: 2, nvgTenths: 3, wxTenths: 4, hoodTenths: 5, nvsTenths: 9 },
+      true
+    );
+    expect(ah64Total).toBe(24);
   });
 });

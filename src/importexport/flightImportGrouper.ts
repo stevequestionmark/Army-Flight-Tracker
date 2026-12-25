@@ -49,7 +49,8 @@ export function parseTimeFlownTenths(timeStr: string): number | null {
  */
 export function processAndGroupRows(
   rawRows: readonly RawImportRow[],
-  defaultMissionSymbol = 'T'
+  defaultMissionSymbol = 'T',
+  customAircraftNames: readonly string[] = []
 ): ImportVerificationSummary {
   const unparsedRows: string[] = [];
   const warnings: string[] = [];
@@ -57,7 +58,7 @@ export function processAndGroupRows(
 
   for (const row of rawRows) {
     const date = parseFlexibleDate(row.dateStr);
-    const acft = parseAircraftCode(row.acftStr);
+    const acft = parseAircraftCode(row.acftStr, customAircraftNames);
     const duty = parseDutyPosition(row.dutyStr);
     const timeTenths = parseTimeFlownTenths(row.timeFlownStr);
 

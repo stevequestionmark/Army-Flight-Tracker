@@ -187,4 +187,24 @@ describe('Flight Import Grouping, PDF & Excel Extractors', () => {
     expect(preview.items[1].monthValue).toBe(11);
     expect(preview.items[2].monthValue).toBe(12);
   });
+
+  it('imports HH-60L, HH-60M, MV-75, and saved custom aircraft designations cleanly', () => {
+    const lines = [
+      'HH-60L 2026-10-25 PI DAY T 1.2 1.2',
+      'HH-60M 2026-10-25 PC NG T 1.5 1.5',
+      'MV-75 2026-10-26 PI DAY C 2.0 2.0',
+      'UH-1H 2026-10-26 PI DAY T 1.3 1.3',
+    ];
+    const rows = parseLinesToRows(lines, ['UH-1H']);
+    expect(rows).toHaveLength(4);
+
+    const summary = processAndGroupRows(rows, 'T', ['UH-1H']);
+    expect(summary.recordsToCreateCount).toBe(4);
+    expect(summary.unparsedRows).toHaveLength(0);
+    expect(summary.totalHours).toBe(6.0);
+    expect(summary.hoursByAircraft['HH-60L']).toBe(1.2);
+    expect(summary.hoursByAircraft['HH-60M']).toBe(1.5);
+    expect(summary.hoursByAircraft['MV-75']).toBe(2.0);
+    expect(summary.hoursByAircraft['UH-1H']).toBe(1.3);
+  });
 });

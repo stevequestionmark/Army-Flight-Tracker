@@ -1,5 +1,9 @@
 import { useState } from 'react';
-import { AIRCRAFT_DEFINITIONS, type AircraftCode } from '../../domain/models/aircraft';
+import {
+  AIRCRAFT_DEFINITIONS,
+  isBuiltInAircraft,
+  type AircraftCode,
+} from '../../domain/models/aircraft';
 import {
   DUTY_POSITIONS,
   FLIGHT_CONDITIONS,
@@ -11,6 +15,7 @@ import { Modal } from '../common/Modal';
 
 interface CurrencyModalProps {
   initial: CurrencyDefinition | null; // null => Add new custom currency
+  customAircraftNames: readonly string[];
   iterationCounterNames: readonly string[];
   onSave: (currency: CurrencyDefinition) => Promise<void>;
   onClose: () => void;
@@ -18,6 +23,7 @@ interface CurrencyModalProps {
 
 export function CurrencyModal({
   initial,
+  customAircraftNames,
   iterationCounterNames,
   onSave,
   onClose,
@@ -317,6 +323,18 @@ export function CurrencyModal({
                 {a.displayName}
               </option>
             ))}
+            {Array.from(
+              new Set([
+                ...customAircraftNames,
+                ...(targetAircraft && !isBuiltInAircraft(targetAircraft) ? [targetAircraft] : []),
+              ])
+            )
+              .sort((a, b) => a.localeCompare(b))
+              .map((name) => (
+                <option key={name} value={name}>
+                  {name}
+                </option>
+              ))}
           </select>
         </div>
 

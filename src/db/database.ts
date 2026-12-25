@@ -5,6 +5,7 @@ import type {
   CBATOChecklistItem,
   OAATSChecklistItem,
 } from '../domain/models/academics';
+import type { CustomAircraftDefinition } from '../domain/models/aircraft';
 import type {
   AppSettings,
   FlightRecord,
@@ -23,6 +24,7 @@ export class FlightTrackerDatabase extends Dexie {
   cbatoItems!: EntityTable<CBATOChecklistItem, 'id'>;
   adminRequirements!: EntityTable<AdminRequirementItem, 'id'>;
   oaatsItems!: EntityTable<OAATSChecklistItem, 'id'>;
+  customAircraft!: EntityTable<CustomAircraftDefinition, 'id'>;
 
   constructor(name = 'ArmyFlightTrackerDB') {
     super(name);
@@ -36,6 +38,10 @@ export class FlightTrackerDatabase extends Dexie {
       cbatoItems: 'id',
       adminRequirements: '++id, key, isCustom',
       oaatsItems: '++id, monthValue, [monthValue+sortOrder]',
+    });
+    // v2 adds user-defined custom aircraft designations without altering existing tables
+    this.version(2).stores({
+      customAircraft: '++id, &name',
     });
   }
 }

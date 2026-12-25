@@ -95,6 +95,7 @@ export async function resetDatabase(database: FlightTrackerDatabase = defaultDb)
       database.cbatoItems,
       database.adminRequirements,
       database.oaatsItems,
+      database.customAircraft,
     ],
     async () => {
       await database.flightEntries.clear();
@@ -106,6 +107,7 @@ export async function resetDatabase(database: FlightTrackerDatabase = defaultDb)
       await database.cbatoItems.clear();
       await database.adminRequirements.clear();
       await database.oaatsItems.clear();
+      await database.customAircraft.clear();
 
       await database.appSettings.put(createDefaultAppSettings());
       await database.requirementSettings.put(createDefaultRequirementSettings());

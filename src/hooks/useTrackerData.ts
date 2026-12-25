@@ -9,6 +9,7 @@ import {
   type CBATOState,
   type OAATSMonthModule,
 } from '../domain/models/academics';
+import type { CustomAircraftDefinition } from '../domain/models/aircraft';
 import type {
   AppSettings,
   FlightRecord,
@@ -59,6 +60,10 @@ export function useCurrencies(): CurrencyDefinition[] | undefined {
 
 export function useIterationCounters(): IterationCounterDefinition[] | undefined {
   return useLiveQuery(() => db.iterationCounterDefinitions.orderBy('id').toArray(), []);
+}
+
+export function useCustomAircraft(): CustomAircraftDefinition[] | undefined {
+  return useLiveQuery(() => db.customAircraft.orderBy('name').toArray(), []);
 }
 
 export function useDashboardData() {

@@ -35,15 +35,18 @@ describe('Army Aviation Flight Tracker PWA UI Flows', () => {
     expect(screen.getByRole('heading', { name: 'New Flight Record' })).toBeInTheDocument();
 
     await user.type(screen.getByLabelText(/Tail Number/i), '20-99100');
-    await user.type(screen.getByLabelText(/Total Flight Time/i), '2.5');
+    // Total Flight Time is auto-calculated (no editable total input)
+    expect(screen.queryByLabelText(/Total Flight Time \(Hours/i)).not.toBeInTheDocument();
     await user.type(screen.getByLabelText(/^Day/i), '1.5');
     await user.type(screen.getByLabelText(/^NVG/i), '1.0');
+    expect(screen.getByTestId('calculated-total-time')).toHaveTextContent('2.5 hrs');
     await user.click(screen.getByRole('button', { name: 'Save' }));
 
     await waitFor(() => {
       expect(screen.getByText(/20-99100/)).toBeInTheDocument();
     });
     expect(screen.getByText('2.5 hrs')).toBeInTheDocument();
+    expect(screen.getByTestId('flight-log-summary')).toHaveTextContent('1 Record | 2.5 Hours');
 
     // Verify search & filter panel works
     await user.click(screen.getByRole('button', { name: 'Toggle filters' }));
@@ -119,8 +122,8 @@ describe('Army Aviation Flight Tracker PWA UI Flows', () => {
     expect(screen.getByRole('combobox', { name: 'Aircraft' })).toHaveValue('UH-60L');
 
     await user.type(screen.getByLabelText(/Tail Number/i), '20-77777');
-    await user.type(screen.getByLabelText(/Total Flight Time/i), '2.0');
     await user.type(screen.getByLabelText(/^Day/i), '2.0');
+    expect(screen.getByTestId('calculated-total-time')).toHaveTextContent('2.0 hrs');
     await user.click(screen.getByRole('button', { name: 'Save' }));
 
     await waitFor(() => {
@@ -134,7 +137,7 @@ describe('Army Aviation Flight Tracker PWA UI Flows', () => {
     });
     expect(screen.getByText('PI - Pilot')).toBeInTheDocument();
 
-    // Go back to Flight Log, edit the record, update total hours to 3.0, and save
+    // Go back to Flight Log, edit the record, update Day hours to 3.0, and verify total auto-recalculates on save
     await user.click(screen.getAllByRole('button', { name: 'Flight Log' })[0]);
     await waitFor(() => {
       expect(screen.getByText(/20-77777/)).toBeInTheDocument();
@@ -142,12 +145,10 @@ describe('Army Aviation Flight Tracker PWA UI Flows', () => {
     await user.click(screen.getByRole('button', { name: /Edit UH-60L aircraft entry/i }));
     expect(screen.getByRole('heading', { name: 'Edit Flight Record' })).toBeInTheDocument();
 
-    const totalInput = screen.getByLabelText(/Total Flight Time/i);
     const dayInput = screen.getByLabelText(/^Day/i);
-    await user.clear(totalInput);
-    await user.type(totalInput, '3.0');
     await user.clear(dayInput);
     await user.type(dayInput, '3.0');
+    expect(screen.getByTestId('calculated-total-time')).toHaveTextContent('3.0 hrs');
     await user.click(screen.getByRole('button', { name: 'Save' }));
 
     await waitFor(() => {
@@ -193,8 +194,9 @@ describe('Army Aviation Flight Tracker PWA UI Flows', () => {
     expect(screen.getByLabelText(/^NVS/i)).toBeInTheDocument();
 
     await user.selectOptions(screen.getByLabelText(/AH-64 Seat Position/i), 'BACK_SEAT');
-    await user.type(screen.getByLabelText(/Total Flight Time/i), '2.0');
+    await user.type(screen.getByLabelText(/^Day/i), '0.5');
     await user.type(screen.getByLabelText(/^NVS/i), '1.5');
+    expect(screen.getByTestId('calculated-total-time')).toHaveTextContent('2.0 hrs');
     await user.click(screen.getByRole('button', { name: 'Save' }));
 
     await waitFor(() => {
@@ -354,5 +356,174 @@ describe('Army Aviation Flight Tracker PWA UI Flows', () => {
       expect(screen.getByText(/Restored PWA v2 backup: verified 1 flight record\(s\)/)).toBeInTheDocument();
     });
     expect(await db.flightEntries.count()).toBe(1);
+  });
+
+  it('hides disabled iteration counters in Flight Entry, confirms custom currency deletion, and clears stale custom simulator names', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: 'Dashboard' })).toBeInTheDocument();
+    });
+
+    // 1. Go to Settings, disable Hoist iteration counter, and add/delete a custom currency with confirmation
+    await user.click(screen.getAllByRole('button', { name: 'Settings' })[0]);
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: 'Settings' })).toBeInTheDocument();
+    });
+
+    await user.click(screen.getByRole('switch', { name: 'Enable Hoist counter' }));
+    await waitFor(async () => {
+      const counters = await db.iterationCounterDefinitions.toArray();
+      expect(counters.every((c) => !c.isEnabled)).toBe(true);
+    });
+
+    await user.click(screen.getByRole('button', { name: /Add Currency/i }));
+    await user.type(screen.getByLabelText(/Currency Name/i), 'Hood Currency');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => {
+      expect(screen.getByText('Hood Currency')).toBeInTheDocument();
+    });
+
+    await user.click(screen.getByRole('button', { name: 'Delete Hood Currency' }));
+    expect(screen.getByRole('heading', { name: 'Delete Currency Card' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.getByText('Hood Currency')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Delete Hood Currency' }));
+    await user.click(screen.getByRole('button', { name: 'Delete' }));
+    await waitFor(() => {
+      expect(screen.queryByText('Hood Currency')).not.toBeInTheDocument();
+    });
+
+    // 2. Open New Flight Record: verify Iteration Counters section is hidden when all counters are disabled
+    await user.click(screen.getAllByRole('button', { name: 'Flight Log' })[0]);
+    await user.click(screen.getAllByRole('button', { name: 'Add Flight' })[0]);
+    expect(screen.queryByText('Iteration Counters')).not.toBeInTheDocument();
+
+    // 3. Enter a custom simulator name for UH-72B, switch to standard 2B60L, save, and verify customSimulatorName is cleared
+    await user.click(screen.getByRole('radio', { name: 'Simulator' }));
+    await user.selectOptions(screen.getByLabelText('Simulator Variant'), 'UH-72B');
+    await user.type(screen.getByLabelText(/Simulator Model \/ Name/i), 'Lakota FTD');
+    await user.selectOptions(screen.getByLabelText(/Associated Aircraft \/ Known Simulator Variant/i), '2B60L');
+    await user.type(screen.getByLabelText(/^Day/i), '1.5');
+    expect(screen.getByTestId('calculated-total-time')).toHaveTextContent('1.5 hrs');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    await waitFor(async () => {
+      const flights = await db.flightEntries.toArray();
+      expect(flights).toHaveLength(1);
+      expect(flights[0].aircraftType).toBe('2B60L');
+      expect(flights[0].customSimulatorName).toBe('');
+      expect(flights[0].totalTenths).toBe(15);
+    });
+  });
+
+  it('supports HH-60L/HH-60M/MV-75, custom aircraft entry, filtered Flight Log total hours, legacy total preservation/recalculation, and Share App section', async () => {
+    const user = userEvent.setup();
+
+    // Seed a legacy record whose stored total (2.5h) differs from its condition sum (1.5h)
+    await db.flightEntries.add({
+      date: '2026-10-10',
+      recordType: 'AIRCRAFT',
+      aircraftType: 'HH-60L',
+      customSimulatorName: '',
+      tailNumber: '20-11111',
+      dutyPosition: 'PC',
+      missionSymbol: 'T',
+      totalTenths: 25,
+      dayTenths: 15,
+      nightTenths: 0,
+      nvgTenths: 0,
+      wxTenths: 0,
+      hoodTenths: 0,
+      nvsTenths: 0,
+      seatPosition: 'NONE',
+      isExtension: false,
+      iterations: {},
+      departure: '',
+      destination: '',
+      remarks: 'Legacy discrepancy record',
+    });
+
+    render(<App />);
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: 'Dashboard' })).toBeInTheDocument();
+    });
+
+    // 1. Flight Log displays untouched legacy total (2.5 Hours) and allows adding a custom aircraft flight
+    await user.click(screen.getAllByRole('button', { name: 'Flight Log' })[0]);
+    await waitFor(() => {
+      expect(screen.getByTestId('flight-log-summary')).toHaveTextContent('1 Record | 2.5 Hours');
+    });
+
+    await user.click(screen.getAllByRole('button', { name: 'Add Flight' })[0]);
+    const acftSelect = screen.getByRole('combobox', { name: 'Aircraft' });
+    expect(Array.from(acftSelect.querySelectorAll('option')).map((o) => o.textContent)).toEqual(
+      expect.arrayContaining(['HH-60L', 'HH-60M', 'MV-75', 'Custom Aircraft...'])
+    );
+
+    // Choose Custom Aircraft..., enter "  Bell 407  ", add, log Day + Night + Wx + Hood
+    await user.selectOptions(acftSelect, '__CUSTOM_AIRCRAFT__');
+    await user.type(screen.getByLabelText(/Enter Custom Aircraft Designation/i), '  Bell 407  ');
+    await user.click(screen.getByRole('button', { name: /^Add$/i }));
+    expect(screen.getByRole('combobox', { name: 'Aircraft' })).toHaveValue('Bell 407');
+
+    await user.type(screen.getByLabelText(/^Day/i), '1.1');
+    await user.type(screen.getByLabelText(/^Night/i), '0.4');
+    await user.type(screen.getByLabelText(/^Wx/i), '0.3');
+    await user.type(screen.getByLabelText(/^Hood/i), '0.2');
+    expect(screen.getByTestId('calculated-total-time')).toHaveTextContent('2.0 hrs');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    await waitFor(() => {
+      expect(screen.getByTestId('flight-log-summary')).toHaveTextContent('2 Records | 4.5 Hours');
+    });
+
+    // 2. Verify Flight Log filters dynamically update both record count and total hours
+    await user.click(screen.getByRole('button', { name: 'Toggle filters' }));
+    await user.selectOptions(screen.getByLabelText('Aircraft / Simulator'), 'Bell 407');
+    expect(screen.getByTestId('flight-log-summary')).toHaveTextContent('1 Record | 2.0 Hours');
+
+    await user.selectOptions(screen.getByLabelText('Aircraft / Simulator'), 'HH-60L');
+    expect(screen.getByTestId('flight-log-summary')).toHaveTextContent('1 Record | 2.5 Hours');
+
+    await user.click(screen.getByRole('button', { name: 'Reset Filters' }));
+    expect(screen.getByTestId('flight-log-summary')).toHaveTextContent('2 Records | 4.5 Hours');
+
+    // 3. Edit the legacy record and save -> recalculates total from condition fields (1.5h)
+    await user.click(screen.getByRole('button', { name: /Edit HH-60L aircraft entry/i }));
+    expect(screen.getByText(/Previously stored total was 2\.5 hrs/i)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => {
+      expect(screen.getByTestId('flight-log-summary')).toHaveTextContent('2 Records | 3.5 Hours');
+    });
+
+    // 4. Settings: verify HH-60L/HH-60M/MV-75 + Bell 407 in Default Aircraft, unconfigured Dashboard state, and Share App section
+    await user.click(screen.getAllByRole('button', { name: 'Settings' })[0]);
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: 'Settings' })).toBeInTheDocument();
+    });
+
+    const defaultAcftSelect = screen.getByLabelText('Default Aircraft');
+    expect(Array.from(defaultAcftSelect.querySelectorAll('option')).map((o) => o.textContent)).toEqual(
+      expect.arrayContaining(['HH-60L', 'HH-60M', 'MV-75', 'Bell 407', 'Custom Aircraft...'])
+    );
+
+    // Switch default aircraft to MV-75 and apply airframe defaults -> graceful unconfigured Dashboard card
+    await user.selectOptions(defaultAcftSelect, 'MV-75');
+    await user.click(screen.getByRole('button', { name: 'Apply Airframe Defaults' }));
+
+    // Verify Share App section renders QR code and exact production URL
+    expect(await screen.findByTestId('share-app-qr')).toBeInTheDocument();
+    expect(screen.getByLabelText('Website Address')).toHaveValue(
+      'https://army-flight-tracker.stevequestionmark.workers.dev'
+    );
+
+    await user.click(screen.getAllByRole('button', { name: 'Dashboard' })[0]);
+    await waitFor(() => {
+      expect(screen.getByText('NOT CONFIGURED')).toBeInTheDocument();
+    });
+    expect(screen.getByText(/No semiannual requirements are configured for MV-75/i)).toBeInTheDocument();
   });
 });

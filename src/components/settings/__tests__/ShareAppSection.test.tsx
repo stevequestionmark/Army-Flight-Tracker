@@ -1,0 +1,115 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import QRCode from 'qrcode';
+import {
+  PRODUCTION_APP_URL,
+  resolveProductionAppUrl,
+} from '../../../config/appConfig';
+import { ShareAppSection } from '../ShareAppSection';
+
+describe('ShareAppSection & Production URL Configuration', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('validates the centralized production URL and rejects blank, non-HTTPS, and localhost URLs', () => {
+    expect(PRODUCTION_APP_URL).toBe('https://army-flight-tracker.stevequestionmark.workers.dev');
+
+    const ok = resolveProductionAppUrl(PRODUCTION_APP_URL);
+    expect(ok).toEqual({
+      ok: true,
+      url: 'https://army-flight-tracker.stevequestionmark.workers.dev',
+    });
+
+    expect(resolveProductionAppUrl('').ok).toBe(false);
+    expect(resolveProductionAppUrl('   ').ok).toBe(false);
+    expect(resolveProductionAppUrl('http://army-flight-tracker.stevequestionmark.workers.dev').ok).toBe(false);
+    expect(resolveProductionAppUrl('https://localhost:4173').ok).toBe(false);
+    expect(resolveProductionAppUrl('https://127.0.0.1:5173').ok).toBe(false);
+    expect(resolveProductionAppUrl('not-a-url').ok).toBe(false);
+  });
+
+  it('renders an offline SVG QR code encoding the exact production URL and copies to clipboard', async () => {
+    const user = userEvent.setup();
+    const writeText = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue(undefined);
+
+    // Precompute expected SVG for the exact production URL before rendering
+    const expectedSvg = await QRCode.toString(
+      'https://army-flight-tracker.stevequestionmark.workers.dev',
+      {
+        type: 'svg',
+        errorCorrectionLevel: 'M',
+        margin: 4,
+        width: 220,
+        color: { dark: '#000000', light: '#FFFFFF' },
+      }
+    );
+    const expectedHost = document.createElement('div');
+    expectedHost.innerHTML = expectedSvg;
+    const expectedPaths = Array.from(expectedHost.querySelectorAll('path')).map((p) =>
+      p.getAttribute('d')
+    );
+
+    render(<ShareAppSection />);
+
+    const qrContainer = await screen.findByTestId('share-app-qr');
+    const renderedSvg = qrContainer.querySelector('svg');
+    expect(renderedSvg).not.toBeNull();
+    expect(renderedSvg?.getAttribute('width')).toBe('220');
+    expect(renderedSvg?.getAttribute('height')).toBe('220');
+    expect(renderedSvg?.getAttribute('viewBox')).toBe(
+      expectedHost.querySelector('svg')?.getAttribute('viewBox')
+    );
+    const renderedPaths = Array.from(qrContainer.querySelectorAll('path')).map((p) =>
+      p.getAttribute('d')
+    );
+    expect(renderedPaths).toEqual(expectedPaths);
+    expect(qrContainer).toHaveAttribute(
+      'aria-label',
+      'QR code for https://army-flight-tracker.stevequestionmark.workers.dev'
+    );
+
+    // Readable URL input matches exact production URL
+    const urlInput = screen.getByLabelText('Website Address');
+    expect(urlInput).toHaveValue('https://army-flight-tracker.stevequestionmark.workers.dev');
+    expect(urlInput).toHaveAttribute('readonly');
+
+    // Copy button copies exact URL and displays confirmation
+    await user.click(screen.getByRole('button', { name: /Copy Website Address/i }));
+    await waitFor(() => {
+      expect(writeText).toHaveBeenCalledWith(
+        'https://army-flight-tracker.stevequestionmark.workers.dev'
+      );
+    });
+    expect(screen.getByText('Website address copied to clipboard.')).toBeInTheDocument();
+  });
+
+  it('handles clipboard failure gracefully without showing a success message', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValue(new Error('Permission denied'));
+
+    render(<ShareAppSection />);
+
+    await screen.findByTestId('share-app-qr');
+    await user.click(screen.getByRole('button', { name: /Copy Website Address/i }));
+
+    await waitFor(() => {
+      expect(
+        screen.getByText(/Clipboard access was blocked/i)
+      ).toBeInTheDocument();
+    });
+    expect(screen.queryByText('Website address copied to clipboard.')).not.toBeInTheDocument();
+  });
+
+  it('displays a clear configuration warning and no QR code when production URL is missing or localhost', () => {
+    const { rerender } = render(<ShareAppSection productionUrl="" />);
+    expect(screen.getByRole('alert')).toHaveTextContent(/not configured/i);
+    expect(screen.queryByTestId('share-app-qr')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Copy Website Address/i })).not.toBeInTheDocument();
+
+    rerender(<ShareAppSection productionUrl="https://localhost:4173" />);
+    expect(screen.getByRole('alert')).toHaveTextContent(/localhost/i);
+    expect(screen.queryByTestId('share-app-qr')).not.toBeInTheDocument();
+  });
+});

@@ -25,6 +25,11 @@ import {
   toggleCBATOCheckbox,
 } from '../../repositories/academicsRepository';
 import {
+  addCustomAircraft,
+  deleteCustomAircraft,
+  getAllCustomAircraft,
+} from '../../repositories/aircraftRepository';
+import {
   addIterationCounter,
   renameIterationCounter,
 } from '../../repositories/currencyRepository';
@@ -314,5 +319,56 @@ describe('Dexie Persistence, Seeding, Migrations, CSV & JSON Backup', () => {
     const invalid = parseAndValidateBackupJson('{"schemaVersion": 99}');
     expect(invalid.ok).toBe(false);
     expect(await testDb.flightEntries.count()).toBe(1);
+  });
+
+  it('stores deduplicated custom aircraft, preserves historical flights on removal, and round-trips custom/new aircraft in JSON backups', async () => {
+    // Reject blank
+    const emptyRes = await addCustomAircraft('   ', testDb);
+    expect(emptyRes.ok).toBe(false);
+
+    // Prevent duplicates against built-in aircraft (including HH-60L / MV-75)
+    const builtInDup = await addCustomAircraft('  hh-60l ', testDb);
+    expect(builtInDup).toEqual({ ok: true, code: 'HH-60L', created: false, duplicate: true });
+
+    // Add a new custom aircraft with surrounding spaces
+    const added = await addCustomAircraft('  Bell 407  ', testDb);
+    expect(added).toEqual({ ok: true, code: 'Bell 407', created: true, duplicate: false });
+
+    // Prevent case-insensitive duplicate custom aircraft
+    const customDup = await addCustomAircraft('bell 407', testDb);
+    expect(customDup).toEqual({ ok: true, code: 'Bell 407', created: false, duplicate: true });
+
+    const list = await getAllCustomAircraft(testDb);
+    expect(list.map((c) => c.name)).toEqual(['Bell 407']);
+
+    // Save flights for HH-60M, MV-75, and Bell 407
+    await saveFlight(sampleFlight({ aircraftType: 'HH-60M', totalTenths: 15, dayTenths: 15, nightTenths: 0 }), testDb);
+    await saveFlight(sampleFlight({ aircraftType: 'MV-75', totalTenths: 20, dayTenths: 20, nightTenths: 0 }), testDb);
+    await saveFlight(sampleFlight({ aircraftType: 'Bell 407', totalTenths: 12, dayTenths: 12, nightTenths: 0 }), testDb);
+
+    // Export backup, reset DB, and restore
+    const backup = await createJsonBackup(testDb);
+    expect(backup.customAircraft?.map((c) => c.name)).toEqual(['Bell 407']);
+
+    await resetDatabase(testDb);
+    expect(await getAllCustomAircraft(testDb)).toHaveLength(0);
+
+    const parsed = parseAndValidateBackupJson(JSON.stringify(backup));
+    expect(parsed.ok).toBe(true);
+    if (parsed.ok) {
+      const restored = await commitBackupRestore(parsed.preview, testDb);
+      expect(restored.ok).toBe(true);
+    }
+
+    expect((await getAllCustomAircraft(testDb)).map((c) => c.name)).toEqual(['Bell 407']);
+    const restoredFlights = await getAllFlights(testDb);
+    expect(restoredFlights.map((f) => f.aircraftType).sort()).toEqual(['Bell 407', 'HH-60M', 'MV-75']);
+
+    // Removing custom aircraft from selector list preserves historical flight record
+    const savedCustom = await getAllCustomAircraft(testDb);
+    await deleteCustomAircraft(savedCustom[0].id!, testDb);
+    expect(await getAllCustomAircraft(testDb)).toHaveLength(0);
+    const flightsAfterDelete = await getAllFlights(testDb);
+    expect(flightsAfterDelete.some((f) => f.aircraftType === 'Bell 407')).toBe(true);
   });
 });

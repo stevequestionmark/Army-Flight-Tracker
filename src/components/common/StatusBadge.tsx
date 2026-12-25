@@ -1,14 +1,17 @@
 import type { CurrencyStatus } from '../../domain/models/currency';
 
+export type BadgeStatus = CurrencyStatus | 'NEUTRAL';
+
 interface StatusBadgeProps {
-  status: CurrencyStatus;
+  status: BadgeStatus;
   label?: string;
 }
 
-const DEFAULT_LABELS: Record<CurrencyStatus, string> = {
+const DEFAULT_LABELS: Record<BadgeStatus, string> = {
   CURRENT: 'CURRENT',
   WARNING: 'WARNING',
   EXPIRED: 'EXPIRED',
+  NEUTRAL: 'INFO',
 };
 
 export function StatusBadge({ status, label }: StatusBadgeProps) {
@@ -23,10 +26,15 @@ export function StatusBadge({ status, label }: StatusBadgeProps) {
             bg: 'var(--status-yellow-bg)',
             color: 'var(--status-yellow)',
           }
-        : {
-            bg: 'var(--status-red-bg)',
-            color: 'var(--status-red)',
-          };
+        : status === 'NEUTRAL'
+          ? {
+              bg: 'var(--bg-card-subtle)',
+              color: 'var(--text-secondary)',
+            }
+          : {
+              bg: 'var(--status-red-bg)',
+              color: 'var(--status-red)',
+            };
 
   return (
     <span

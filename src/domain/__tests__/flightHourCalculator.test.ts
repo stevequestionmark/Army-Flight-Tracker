@@ -219,4 +219,29 @@ describe('FlightHourCalculator', () => {
     expect(dm.missionTotals.find((m) => m.code === 'T')?.hours).toBe(7.0);
     expect(dm.missionTotals.find((m) => m.code === 'C')?.hours).toBe(3.0);
   });
+
+  it('treats null AH-64 semiannualSimHours as unconfigured (0) rather than reverting to 15.0', () => {
+    const unconfiguredSettings = {
+      ...createDefaultRequirementSettings(),
+      semiannualSimHours: null,
+      ah64FrontSeatSimHours: 0,
+      ah64BackSeatSimHours: 0,
+    };
+    expect(calculateAH64SemiannualSimProgress([], period1, unconfiguredSettings, 'AH-64E')).toBeNull();
+
+    const seatOnlySettings = {
+      ...unconfiguredSettings,
+      ah64FrontSeatSimHours: 4.5,
+      ah64BackSeatSimHours: 4.5,
+    };
+    const records = [
+      makeFlight({ id: 1, date: '2026-06-01', recordType: 'SIMULATOR', aircraftType: '2B64E', seatPosition: 'FRONT_SEAT', totalTenths: 45 }),
+      makeFlight({ id: 2, date: '2026-06-02', recordType: 'SIMULATOR', aircraftType: '2B64E', seatPosition: 'BACK_SEAT', totalTenths: 45 }),
+    ];
+    const progress = calculateAH64SemiannualSimProgress(records, period1, seatOnlySettings, 'AH-64E');
+    expect(progress).not.toBeNull();
+    expect(progress!.requiredTotalSimHours).toBe(0);
+    expect(progress!.isTotalSimMet).toBe(true);
+    expect(progress!.isAllSimMet).toBe(true);
+  });
 });

@@ -10,7 +10,13 @@ import {
   type CBATOChecklistItem,
   type OAATSChecklistItem,
 } from '../domain/models/academics';
-import { parseAircraftCode, type AircraftCode } from '../domain/models/aircraft';
+import {
+  isBuiltInAircraft,
+  normalizeAircraftDesignation,
+  parseAircraftCode,
+  type AircraftCode,
+  type CustomAircraftDefinition,
+} from '../domain/models/aircraft';
 import {
   parseDutyPosition,
   parseMissionSymbol,
@@ -47,6 +53,7 @@ export interface PwaBackupContainerV2 {
   cbatoItems: CBATOChecklistItem[];
   adminRequirements: AdminRequirementItem[];
   oaatsItems: OAATSChecklistItem[];
+  customAircraft?: CustomAircraftDefinition[];
 }
 
 export interface ParsedBackupPreview {
@@ -153,7 +160,7 @@ function parseIsoOrEpochDay(isoVal: unknown, epochVal: unknown): string | null {
 }
 
 /**
- * Exports all 9 IndexedDB tables into a versioned PWA v2 JSON backup container.
+ * Exports all IndexedDB tables into a versioned PWA v2 JSON backup container.
  */
 export async function createJsonBackup(
   database: FlightTrackerDatabase = defaultDb
@@ -168,6 +175,7 @@ export async function createJsonBackup(
     cbatoItems,
     adminRequirements,
     oaatsItems,
+    customAircraft,
   ] = await Promise.all([
     database.flightEntries.toArray(),
     database.requirementSettings.get(1),
@@ -178,6 +186,7 @@ export async function createJsonBackup(
     database.cbatoItems.toArray(),
     database.adminRequirements.toArray(),
     database.oaatsItems.toArray(),
+    database.customAircraft.orderBy('name').toArray(),
   ]);
 
   return {
@@ -193,6 +202,7 @@ export async function createJsonBackup(
     cbatoItems,
     adminRequirements,
     oaatsItems,
+    customAircraft,
   };
 }
 
@@ -228,6 +238,30 @@ export function parseAndValidateBackupJson(jsonText: string): BackupParseResult 
   const isAndroidV1 = schemaVersion === 1;
   const exportedAt = asString(raw.exportedAt, new Date().toISOString());
 
+  // 0. Custom Aircraft (deduplicated case-insensitively; excludes built-in designations)
+  const customAircraftMap = new Map<string, string>();
+  const registerCustomAircraft = (rawName: string): AircraftCode | null => {
+    const clean = normalizeAircraftDesignation(rawName);
+    if (!clean) return null;
+    const builtIn = parseAircraftCode(clean);
+    if (builtIn) return builtIn;
+    const key = clean.toUpperCase();
+    const existing = customAircraftMap.get(key);
+    if (existing) return existing;
+    customAircraftMap.set(key, clean);
+    return clean;
+  };
+
+  if (Array.isArray(raw.customAircraft)) {
+    for (const entry of raw.customAircraft) {
+      if (typeof entry === 'string') {
+        registerCustomAircraft(entry);
+      } else if (isRecord(entry) && typeof entry.name === 'string') {
+        registerCustomAircraft(entry.name);
+      }
+    }
+  }
+
   // 1. Flights
   const flights: FlightRecord[] = [];
   for (let i = 0; i < raw.flights.length; i++) {
@@ -239,9 +273,12 @@ export function parseAndValidateBackupJson(jsonText: string): BackupParseResult 
     if (!date) {
       return { ok: false, message: `Flight entry #${i + 1} has an invalid or missing date.` };
     }
-    const parsedAcft = parseAircraftCode(asString(entry.aircraftType));
+    const rawAcft = asString(entry.aircraftType);
+    const parsedAcft =
+      parseAircraftCode(rawAcft, Array.from(customAircraftMap.values())) ??
+      registerCustomAircraft(rawAcft);
     if (!parsedAcft) {
-      warnings.push(`Flight #${i + 1}: unrecognized aircraft '${asString(entry.aircraftType)}', defaulted to UH-60L.`);
+      warnings.push(`Flight #${i + 1}: missing aircraft designation, defaulted to UH-60L.`);
     }
     const aircraftType: AircraftCode = parsedAcft ?? 'UH-60L';
     const recordType = asString(entry.recordType).toUpperCase().includes('SIM') ? 'SIMULATOR' : 'AIRCRAFT';
@@ -276,9 +313,14 @@ export function parseAndValidateBackupJson(jsonText: string): BackupParseResult 
   // 2. App Settings
   const defaultApp = createDefaultAppSettings();
   const rawApp = isRecord(raw.appSettings) ? raw.appSettings : {};
+  const rawDefaultAcft = asString(rawApp.defaultAircraft);
+  const resolvedDefaultAcft =
+    parseAircraftCode(rawDefaultAcft, Array.from(customAircraftMap.values())) ??
+    registerCustomAircraft(rawDefaultAcft) ??
+    defaultApp.defaultAircraft;
   const appSettings: AppSettings = {
     id: 1,
-    defaultAircraft: parseAircraftCode(asString(rawApp.defaultAircraft)) ?? defaultApp.defaultAircraft,
+    defaultAircraft: resolvedDefaultAcft,
     birthMonth: Math.min(12, Math.max(1, Math.trunc(asNumber(rawApp.birthMonth, defaultApp.birthMonth)))),
     defaultDuty: parseDutyPosition(asString(rawApp.defaultDuty)) ?? defaultApp.defaultDuty,
     homeAirport: asString(rawApp.homeAirport, defaultApp.homeAirport),
@@ -322,7 +364,9 @@ export function parseAndValidateBackupJson(jsonText: string): BackupParseResult 
             minimumIterations: Math.max(0, Math.trunc(asNumber(c.minimumIterations, 0))),
             targetCondition: normalizeCondition(c.targetCondition),
             targetIterationName: typeof c.targetIterationName === 'string' && c.targetIterationName.trim() ? c.targetIterationName.trim() : null,
-            targetAircraft: parseAircraftCode(asString(c.targetAircraft)),
+            targetAircraft:
+              parseAircraftCode(asString(c.targetAircraft), Array.from(customAircraftMap.values())) ??
+              registerCustomAircraft(asString(c.targetAircraft)),
             targetDuty: parseDutyPosition(asString(c.targetDuty)),
             warningThresholdDays: Math.max(0, Math.trunc(asNumber(c.warningThresholdDays, 15))),
             isEnabled: asBoolean(c.isEnabled, true),
@@ -400,6 +444,11 @@ export function parseAndValidateBackupJson(jsonText: string): BackupParseResult 
         })).filter((o) => o.label.length > 0)
       : createDefaultOAATSItems();
 
+  const customAircraft: CustomAircraftDefinition[] = Array.from(customAircraftMap.values())
+    .filter((name) => !isBuiltInAircraft(name))
+    .sort((a, b) => a.localeCompare(b))
+    .map((name) => ({ name }));
+
   const totalTenths = flights.reduce((sum, f) => sum + f.totalTenths, 0);
 
   const normalized: PwaBackupContainerV2 = {
@@ -415,6 +464,7 @@ export function parseAndValidateBackupJson(jsonText: string): BackupParseResult 
     cbatoItems,
     adminRequirements,
     oaatsItems,
+    customAircraft,
   };
 
   return {
@@ -457,6 +507,7 @@ export async function commitBackupRestore(
         database.cbatoItems,
         database.adminRequirements,
         database.oaatsItems,
+        database.customAircraft,
       ],
       async () => {
         await database.flightEntries.clear();
@@ -519,6 +570,13 @@ export async function commitBackupRestore(
               void _unused;
               return rest as OAATSChecklistItem;
             })
+          );
+        }
+
+        await database.customAircraft.clear();
+        if (data.customAircraft && data.customAircraft.length > 0) {
+          await database.customAircraft.bulkAdd(
+            data.customAircraft.map(({ name }) => ({ name }))
           );
         }
       }
