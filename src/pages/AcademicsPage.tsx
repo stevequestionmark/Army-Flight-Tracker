@@ -7,7 +7,7 @@ const TABS = [
   { id: 0, label: 'APART' },
   { id: 1, label: 'Annual' },
   { id: 2, label: 'Admin' },
-  { id: 3, label: 'OAATS Checklist' },
+  { id: 3, label: 'OAATS' },
 ] as const;
 
 export function AcademicsPage() {

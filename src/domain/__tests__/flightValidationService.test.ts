@@ -110,9 +110,9 @@ describe('FlightValidationService', () => {
     expect(getAirframeRequirementDefaults('HH-60M')).toEqual(uh60Defaults);
     expect(getAircraftDefinition('HH-60L').defaultSimVariant).toBe('2B60L');
     expect(getAircraftDefinition('HH-60M').defaultSimVariant).toBe('2B60M');
-    expect(getSeriesGroup('HH-60L').label).toBe('UH/HH-60A/L');
+    expect(getSeriesGroup('HH-60L').label).toBe('UH-60A/L');
     expect(Array.from(getSeriesGroup('HH-60L').types)).toEqual(['UH-60A', 'UH-60L', 'HH-60L']);
-    expect(getSeriesGroup('HH-60M').label).toBe('UH/HH-60M/V');
+    expect(getSeriesGroup('HH-60M').label).toBe('UH-60M/V');
     expect(Array.from(getSeriesGroup('HH-60M').types)).toEqual(['UH-60M', 'UH-60V', 'HH-60M']);
 
     // MV-75 and custom aircraft remain neutral/unconfigured and ungrouped

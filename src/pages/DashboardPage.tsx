@@ -125,10 +125,7 @@ export function DashboardPage() {
   const semiStart = formatMilitaryDate(semiannualProgress.semiannualPeriod.startDate);
   const semiEnd = formatMilitaryDate(semiannualProgress.semiannualPeriod.endDate);
 
-  const simCreditNote =
-    semiannualProgress.eligibleSimHours > 0
-      ? `Flight: ${formatHours(semiannualProgress.aircraftHours)} hrs + Sim credit: ${formatHours(semiannualProgress.simCreditHours)} hrs (of ${formatHours(semiannualProgress.eligibleSimHours)} hrs logged, max 12.0)`
-      : `Flight: ${formatHours(semiannualProgress.aircraftHours)} hrs + Sim credit: 0.0 hrs (max 12.0)`;
+  const simCreditNote = `Flight: ${formatHours(semiannualProgress.aircraftHours)} + Sim: ${formatHours(semiannualProgress.simCreditHours)}`;
 
   return (
     <div className="p-4 space-y-4">
@@ -207,10 +204,11 @@ export function DashboardPage() {
 
             {semiannualProgress.requiredHWxHours > 0 && (
               <RequirementRow
-                label={`H/Wx Hours (H: ${formatHours(semiannualProgress.hoodHours)} | Wx: ${formatHours(semiannualProgress.wxHours)})`}
+                label="H/Wx Hours"
                 current={semiannualProgress.hWxHours}
                 required={semiannualProgress.requiredHWxHours}
                 isMet={semiannualProgress.isHWxMet}
+                subLabel={`H: ${formatHours(semiannualProgress.hoodHours)} | Wx: ${formatHours(semiannualProgress.wxHours)}`}
               />
             )}
 
@@ -324,7 +322,7 @@ export function DashboardPage() {
           <div className="divide-y divide-[var(--border-subtle)]">
             {annualProgress.hasAnnualNight && (
               <RequirementRow
-                label="Night Hours (Annual)"
+                label="Night Hours"
                 current={annualProgress.annualNightHours}
                 required={annualProgress.requiredAnnualNightHours}
                 isMet={annualProgress.isAnnualNightMet}
@@ -333,7 +331,7 @@ export function DashboardPage() {
 
             {annualProgress.hasAnnualSim && (
               <RequirementRow
-                label="Total Simulator Time (Annual)"
+                label="Total Simulator Time"
                 current={annualProgress.annualSimHours}
                 required={annualProgress.requiredAnnualSimHours}
                 isMet={annualProgress.isAnnualSimMet}

@@ -129,11 +129,11 @@ export function getSeriesGroup(code: AircraftCode): { label: string; types: Read
     case 'UH-60A':
     case 'UH-60L':
     case 'HH-60L':
-      return { label: 'UH/HH-60A/L', types: new Set<AircraftCode>(['UH-60A', 'UH-60L', 'HH-60L']) };
+      return { label: 'UH-60A/L', types: new Set<AircraftCode>(['UH-60A', 'UH-60L', 'HH-60L']) };
     case 'UH-60M':
     case 'UH-60V':
     case 'HH-60M':
-      return { label: 'UH/HH-60M/V', types: new Set<AircraftCode>(['UH-60M', 'UH-60V', 'HH-60M']) };
+      return { label: 'UH-60M/V', types: new Set<AircraftCode>(['UH-60M', 'UH-60V', 'HH-60M']) };
     case 'AH-64D':
     case 'AH-64E':
       return { label: 'AH-64D/E', types: new Set<AircraftCode>(['AH-64D', 'AH-64E']) };

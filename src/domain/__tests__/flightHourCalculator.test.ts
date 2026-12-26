@@ -207,19 +207,19 @@ describe('FlightHourCalculator', () => {
     ];
 
     const totalsM = calculateGrandTotals(records, 'UH-60M');
-    expect(totalsM.seriesAircraftLabel).toBe('UH/HH-60M/V');
+    expect(totalsM.seriesAircraftLabel).toBe('UH-60M/V');
     expect(totalsM.seriesAircraftHours).toBe(9.5);
 
     const totalsHHM = calculateGrandTotals(records, 'HH-60M');
-    expect(totalsHHM.seriesAircraftLabel).toBe('UH/HH-60M/V');
+    expect(totalsHHM.seriesAircraftLabel).toBe('UH-60M/V');
     expect(totalsHHM.seriesAircraftHours).toBe(9.5);
 
     const totalsL = calculateGrandTotals(records, 'UH-60L');
-    expect(totalsL.seriesAircraftLabel).toBe('UH/HH-60A/L');
+    expect(totalsL.seriesAircraftLabel).toBe('UH-60A/L');
     expect(totalsL.seriesAircraftHours).toBe(3.0);
 
     const totalsHHL = calculateGrandTotals(records, 'HH-60L');
-    expect(totalsHHL.seriesAircraftLabel).toBe('UH/HH-60A/L');
+    expect(totalsHHL.seriesAircraftLabel).toBe('UH-60A/L');
     expect(totalsHHL.seriesAircraftHours).toBe(3.0);
 
     const dm = calculateDutyMissionTotals(records);

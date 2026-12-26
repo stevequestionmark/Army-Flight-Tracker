@@ -60,12 +60,20 @@ describe('Army Aviation Flight Tracker PWA UI Flows', () => {
     await user.click(screen.getByRole('button', { name: 'Clear search' }));
     expect(screen.getByText(/20-99100/)).toBeInTheDocument();
 
-    // 3. Return to Dashboard and verify totals & Overall Flight / NVG currencies updated
+    // 3. Return to Dashboard and verify totals, compact subtext, Annual labels, series label, & currencies updated
     await user.click(screen.getAllByRole('button', { name: 'Dashboard' })[0]);
     await waitFor(() => {
       expect(screen.getByText('2.5 / 48.0 hrs')).toBeInTheDocument();
     });
+    expect(screen.getByText('Flight: 2.5 + Sim: 0.0')).toBeInTheDocument();
+    expect(screen.getByText('H/Wx Hours')).toBeInTheDocument();
+    expect(screen.getByText('H: 0.0 | Wx: 0.0')).toBeInTheDocument();
     expect(screen.getByText('1.0 / 9.0 hrs')).toBeInTheDocument();
+    expect(screen.getByText('Night Hours')).toBeInTheDocument();
+    expect(screen.getByText('Total Simulator Time')).toBeInTheDocument();
+    expect(screen.queryByText('Night Hours (Annual)')).not.toBeInTheDocument();
+    expect(screen.queryByText('Total Simulator Time (Annual)')).not.toBeInTheDocument();
+    expect(screen.getByText('UH-60M/V')).toBeInTheDocument();
 
     // 4. Navigate to Academics and verify all 4 tabs + CBAT-O collapsible checklist
     await user.click(screen.getAllByRole('button', { name: 'Academics' })[0]);
@@ -79,7 +87,7 @@ describe('Army Aviation Flight Tracker PWA UI Flows', () => {
     expect(screen.getByText('CBRN Flight')).toBeInTheDocument();
     expect(screen.getByText('CBAT-O Checklist')).toBeInTheDocument();
 
-    await user.click(screen.getByRole('tab', { name: 'OAATS Checklist' }));
+    await user.click(screen.getByRole('tab', { name: 'OAATS' }));
     expect(screen.getByText('OCTOBER')).toBeInTheDocument();
     expect(screen.getByText('SEPTEMBER')).toBeInTheDocument();
 
@@ -259,7 +267,7 @@ describe('Army Aviation Flight Tracker PWA UI Flows', () => {
     });
 
     // Switch to OAATS tab, expand OCTOBER, and add a new class via Edit Entries modal
-    await user.click(screen.getByRole('tab', { name: 'OAATS Checklist' }));
+    await user.click(screen.getByRole('tab', { name: 'OAATS' }));
     await user.click(screen.getByText('OCTOBER'));
     await user.click(screen.getByRole('button', { name: /Edit Entries/i }));
     expect(screen.getByRole('heading', { name: 'Edit OCTOBER Entries' })).toBeInTheDocument();
