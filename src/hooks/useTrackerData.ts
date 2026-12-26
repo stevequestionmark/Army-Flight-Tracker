@@ -1,9 +1,5 @@
 import { useEffect, useMemo } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import {
-  getThemeDefinition,
-  resolveEffectiveTheme,
-} from '../config/themes';
 import { db } from '../db/database';
 import { createDefaultAppSettings, createDefaultRequirementSettings } from '../db/seed';
 import {
@@ -43,7 +39,17 @@ const DEFAULT_REQUIREMENT_SETTINGS = createDefaultRequirementSettings();
 
 export function useAppSettings(): AppSettings {
   const settings = useLiveQuery(() => db.appSettings.get(1), []);
-  return settings ?? DEFAULT_APP_SETTINGS;
+  return useMemo(() => {
+    if (!settings) return DEFAULT_APP_SETTINGS;
+    if (
+      settings.themeMode === 'SYSTEM' ||
+      settings.themeMode === 'LIGHT' ||
+      settings.themeMode === 'DARK'
+    ) {
+      return settings;
+    }
+    return { ...settings, themeMode: 'SYSTEM' };
+  }, [settings]);
 }
 
 export function useRequirementSettings(): RequirementSettings {
@@ -179,34 +185,24 @@ export function useAcademicsData(): {
 }
 
 /**
- * Applies the selected theme (System, Light, Dark, NVG, Cockpit, Tactical, Topographic)
- * and NVG scintillation attribute to documentElement and keeps browser theme-color synced.
+ * Applies Light / Dark / System theme to documentElement and keeps browser theme-color synced.
  */
-export function useThemeEffect(
-  themeMode: ThemeMode,
-  nvgScintillationEnabled = true
-): void {
+export function useThemeEffect(themeMode: ThemeMode): void {
   useEffect(() => {
     if (typeof window === 'undefined' || typeof document === 'undefined') return;
     const root = document.documentElement;
     const media = window.matchMedia?.('(prefers-color-scheme: dark)');
 
     const apply = () => {
-      const effective = resolveEffectiveTheme(themeMode, media?.matches ?? false);
-      const def = getThemeDefinition(effective);
-
-      root.setAttribute('data-theme', def.dataTheme ?? 'light');
-      root.classList.toggle('dark', def.isDark);
-
-      if (effective === 'NVG') {
-        root.setAttribute('data-nvg-scintillation', nvgScintillationEnabled ? 'on' : 'off');
-      } else {
-        root.removeAttribute('data-nvg-scintillation');
-      }
+      root.removeAttribute('data-theme');
+      root.removeAttribute('data-nvg-scintillation');
+      const isDark =
+        themeMode === 'DARK' || (themeMode === 'SYSTEM' && (media?.matches ?? false));
+      root.classList.toggle('dark', isDark);
 
       const meta = document.querySelector('meta[name="theme-color"]');
       if (meta) {
-        meta.setAttribute('content', def.metaThemeColor);
+        meta.setAttribute('content', isDark ? '#121413' : '#2C3E2D');
       }
     };
 
@@ -217,5 +213,5 @@ export function useThemeEffect(
       return () => media.removeEventListener('change', apply);
     }
     return undefined;
-  }, [themeMode, nvgScintillationEnabled]);
+  }, [themeMode]);
 }

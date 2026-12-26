@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
-  Check,
   CheckCircle2,
   Download,
   Edit3,
@@ -10,7 +9,6 @@ import {
   Trash2,
   Upload,
 } from 'lucide-react';
-import { THEME_DEFINITIONS } from '../config/themes';
 import {
   requestPersistentStorage,
   resetDatabase,
@@ -595,102 +593,22 @@ export function SettingsPage() {
           </div>
         </div>
 
-        <div className="space-y-2.5">
-          <div>
-            <label htmlFor="set-theme" className="block text-xs font-semibold text-[var(--text-secondary)] mb-1">
-              Theme
-            </label>
-            <select
-              id="set-theme"
-              value={appSettings.themeMode}
-              onChange={(e) =>
-                void updateAppSettings({ themeMode: e.target.value as ThemeMode })
-              }
-              className="input-field"
-            >
-              {THEME_DEFINITIONS.map((theme) => (
-                <option key={theme.id} value={theme.id}>
-                  {theme.name}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          {/* Visual Theme Swatches */}
-          <div
-            role="radiogroup"
-            aria-label="Theme visual previews"
-            className="grid grid-cols-1 sm:grid-cols-2 gap-2"
+        <div>
+          <label htmlFor="set-theme" className="block text-xs font-semibold text-[var(--text-secondary)] mb-1">
+            Theme
+          </label>
+          <select
+            id="set-theme"
+            value={appSettings.themeMode}
+            onChange={(e) =>
+              void updateAppSettings({ themeMode: e.target.value as ThemeMode })
+            }
+            className="input-field"
           >
-            {THEME_DEFINITIONS.map((theme) => {
-              const selected = appSettings.themeMode === theme.id;
-              return (
-                <button
-                  key={theme.id}
-                  type="button"
-                  role="radio"
-                  aria-checked={selected}
-                  onClick={() => void updateAppSettings({ themeMode: theme.id })}
-                  className={`flex items-center justify-between gap-2.5 rounded-xl border px-3 py-2 text-left transition-colors cursor-pointer ${
-                    selected
-                      ? 'border-[var(--accent-primary)] bg-[var(--accent-container)] text-[var(--accent-on-container)]'
-                      : 'border-[var(--border-subtle)] bg-[var(--bg-card-subtle)] text-[var(--text-primary)] hover:border-[var(--accent-primary)]'
-                  }`}
-                >
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <span
-                      aria-hidden="true"
-                      className="inline-flex h-6 w-12 shrink-0 overflow-hidden rounded-md border border-black/20"
-                    >
-                      {theme.swatches.map((hex, idx) => (
-                        <span
-                          key={idx}
-                          className="h-full flex-1"
-                          style={{ backgroundColor: hex }}
-                        />
-                      ))}
-                    </span>
-                    <div className="min-w-0">
-                      <div className="text-xs font-bold leading-tight truncate">
-                        {theme.name}
-                      </div>
-                      <div
-                        className={`text-[10px] leading-tight truncate mt-0.5 ${
-                          selected ? 'opacity-85' : 'text-[var(--text-secondary)]'
-                        }`}
-                      >
-                        {theme.shortDescription}
-                      </div>
-                    </div>
-                  </div>
-                  {selected && <Check className="h-4 w-4 shrink-0" aria-hidden="true" />}
-                </button>
-              );
-            })}
-          </div>
-
-          {appSettings.themeMode === 'NVG' && (
-            <div className="flex items-center justify-between gap-3 rounded-xl bg-[var(--bg-card-subtle)] border border-[var(--border-subtle)] px-3 py-2.5">
-              <div className="min-w-0">
-                <div className="text-xs font-bold text-[var(--text-primary)]">
-                  NVG Scintillation Effect
-                </div>
-                <div className="text-[11px] text-[var(--text-secondary)]">
-                  Subtle phosphor grain overlay (animation automatically pauses with Reduce Motion).
-                </div>
-              </div>
-              <input
-                type="checkbox"
-                role="switch"
-                aria-label="Enable NVG Scintillation Effect"
-                checked={appSettings.nvgScintillationEnabled ?? true}
-                onChange={(e) =>
-                  void updateAppSettings({ nvgScintillationEnabled: e.target.checked })
-                }
-                className="h-4 w-4 accent-[var(--accent-primary)] shrink-0 cursor-pointer"
-              />
-            </div>
-          )}
+            <option value="SYSTEM">System default</option>
+            <option value="LIGHT">Light</option>
+            <option value="DARK">Dark</option>
+          </select>
         </div>
 
         {/* Custom Aircraft Management (shown on card only after custom aircraft have been added) */}

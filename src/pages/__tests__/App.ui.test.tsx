@@ -11,8 +11,6 @@ describe('Army Aviation Flight Tracker PWA UI Flows', () => {
   beforeEach(async () => {
     await resetDatabase(db);
     document.documentElement.classList.remove('dark');
-    document.documentElement.removeAttribute('data-theme');
-    document.documentElement.removeAttribute('data-nvg-scintillation');
   });
 
   it('navigates all 4 destinations, logs a flight, updates Dashboard, checks Academics, and switches theme', async () => {
@@ -555,95 +553,5 @@ describe('Army Aviation Flight Tracker PWA UI Flows', () => {
       expect(screen.getByText('NOT CONFIGURED')).toBeInTheDocument();
     });
     expect(screen.getByText(/No semiannual requirements are configured for MV-75/i)).toBeInTheDocument();
-  });
-
-  it('supports all four new themes with swatches, NVG scintillation toggle, persistence across remount, and System theme preservation', async () => {
-    const user = userEvent.setup();
-    const { unmount } = render(<App />);
-
-    await waitFor(() => {
-      expect(screen.getByRole('heading', { name: 'Dashboard' })).toBeInTheDocument();
-    });
-    // Default SYSTEM theme resolves to light in jsdom
-    expect(document.documentElement.getAttribute('data-theme')).toBe('light');
-
-    await user.click(screen.getAllByRole('button', { name: 'Settings' })[0]);
-    await waitFor(() => {
-      expect(screen.getByRole('heading', { name: 'Settings' })).toBeInTheDocument();
-    });
-
-    // Verify all 7 theme options appear in dropdown and visual swatches
-    const themeSelect = screen.getByLabelText('Theme');
-    const optionTexts = Array.from(themeSelect.querySelectorAll('option')).map((o) => o.textContent);
-    expect(optionTexts).toEqual([
-      'System Default',
-      'Light',
-      'Dark',
-      'NVG / Night Vision',
-      'Cockpit / Avionics',
-      'Tactical / Field',
-      'Topographic / Flight Planning',
-    ]);
-
-    // 1. Switch to NVG via swatch button -> data-theme="nvg", dark mode, scintillation overlay active
-    await user.click(screen.getByRole('radio', { name: /NVG \/ Night Vision/i }));
-    await waitFor(() => {
-      expect(document.documentElement.getAttribute('data-theme')).toBe('nvg');
-    });
-    expect(document.documentElement.classList.contains('dark')).toBe(true);
-    expect(document.documentElement.getAttribute('data-nvg-scintillation')).toBe('on');
-    expect(screen.getByTestId('nvg-scintillation-overlay')).toBeInTheDocument();
-
-    // Disable scintillation independently while staying in NVG theme
-    const scintToggle = screen.getByRole('switch', { name: 'Enable NVG Scintillation Effect' });
-    expect(scintToggle).toBeChecked();
-    await user.click(scintToggle);
-    await waitFor(() => {
-      expect(document.documentElement.getAttribute('data-nvg-scintillation')).toBe('off');
-    });
-    expect(screen.queryByTestId('nvg-scintillation-overlay')).not.toBeInTheDocument();
-
-    // 2. Switch to Cockpit / Avionics
-    await user.click(screen.getByRole('radio', { name: /Cockpit \/ Avionics/i }));
-    await waitFor(() => {
-      expect(document.documentElement.getAttribute('data-theme')).toBe('cockpit');
-    });
-    expect(document.documentElement.classList.contains('dark')).toBe(true);
-    expect(document.documentElement.getAttribute('data-nvg-scintillation')).toBeNull();
-
-    // 3. Switch to Tactical / Field
-    await user.selectOptions(themeSelect, 'TACTICAL');
-    await waitFor(() => {
-      expect(document.documentElement.getAttribute('data-theme')).toBe('tactical');
-    });
-    expect(document.documentElement.classList.contains('dark')).toBe(true);
-
-    // 4. Switch to Topographic / Flight Planning (light palette)
-    await user.click(screen.getByRole('radio', { name: /Topographic \/ Flight Planning/i }));
-    await waitFor(() => {
-      expect(document.documentElement.getAttribute('data-theme')).toBe('topographic');
-    });
-    expect(document.documentElement.classList.contains('dark')).toBe(false);
-
-    // 5. Verify persistence across app restart (unmount & remount)
-    unmount();
-    document.documentElement.removeAttribute('data-theme');
-    render(<App />);
-    await waitFor(() => {
-      expect(screen.getByRole('heading', { name: 'Dashboard' })).toBeInTheDocument();
-    });
-    await waitFor(() => {
-      expect(document.documentElement.getAttribute('data-theme')).toBe('topographic');
-    });
-
-    // Navigate back to Settings and restore System Default
-    await user.click(screen.getAllByRole('button', { name: 'Settings' })[0]);
-    await waitFor(() => {
-      expect(screen.getByRole('heading', { name: 'Settings' })).toBeInTheDocument();
-    });
-    await user.selectOptions(screen.getByLabelText('Theme'), 'SYSTEM');
-    await waitFor(() => {
-      expect(document.documentElement.getAttribute('data-theme')).toBe('light');
-    });
   });
 });

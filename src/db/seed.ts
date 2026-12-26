@@ -18,7 +18,6 @@ export function createDefaultAppSettings(): AppSettings {
     homeAirport: '',
     defaultMissionSymbol: 'T',
     themeMode: 'SYSTEM',
-    nvgScintillationEnabled: true,
     grandTotalScope: 'ALL_TIME',
   };
 }

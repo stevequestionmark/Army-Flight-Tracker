@@ -1,4 +1,3 @@
-import { normalizeThemeMode } from '../config/themes';
 import { db as defaultDb, type FlightTrackerDatabase } from '../db/database';
 import { createDefaultAppSettings, createDefaultRequirementSettings } from '../db/seed';
 import {
@@ -30,6 +29,7 @@ import {
   type IterationCounterDefinition,
   type RequirementSettings,
   type RequirementTrackingPeriod,
+  type ThemeMode,
 } from '../domain/models/aviation';
 import {
   createDefaultCurrencies,
@@ -135,6 +135,12 @@ function normalizeRuleType(raw: unknown): CurrencyRuleType {
   if (upper === 'OVERALL_FLIGHT_DATE_BASED') return 'OVERALL_FLIGHT_DATE_BASED';
   if (upper === 'ITERATION_BASED') return 'ITERATION_BASED';
   return 'HOUR_BASED';
+}
+
+function normalizeThemeMode(raw: unknown): ThemeMode {
+  const upper = asString(raw).toUpperCase();
+  if (upper === 'LIGHT' || upper === 'DARK') return upper;
+  return 'SYSTEM';
 }
 
 function normalizeGrandTotalScope(raw: unknown): GrandTotalScope {
@@ -320,7 +326,6 @@ export function parseAndValidateBackupJson(jsonText: string): BackupParseResult 
     homeAirport: asString(rawApp.homeAirport, defaultApp.homeAirport),
     defaultMissionSymbol: parseMissionSymbol(asString(rawApp.defaultMissionSymbol)) ?? defaultApp.defaultMissionSymbol,
     themeMode: normalizeThemeMode(rawApp.themeMode),
-    nvgScintillationEnabled: asBoolean(rawApp.nvgScintillationEnabled, true),
     grandTotalScope: normalizeGrandTotalScope(rawApp.grandTotalScope),
   };
 

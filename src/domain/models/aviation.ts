@@ -132,14 +132,7 @@ export function parseImportCondition(raw: string | null | undefined): FlightCond
 
 export type RequirementTrackingPeriod = 'SEMI_ANNUAL' | 'ANNUAL';
 
-export type ThemeMode =
-  | 'SYSTEM'
-  | 'LIGHT'
-  | 'DARK'
-  | 'NVG'
-  | 'COCKPIT'
-  | 'TACTICAL'
-  | 'TOPOGRAPHIC';
+export type ThemeMode = 'SYSTEM' | 'LIGHT' | 'DARK';
 
 export type GrandTotalScope = 'ALL_TIME' | 'DUTY_MISSION';
 
@@ -202,7 +195,6 @@ export interface AppSettings {
   homeAirport: string;
   defaultMissionSymbol: MissionSymbolCode;
   themeMode: ThemeMode;
-  nvgScintillationEnabled?: boolean;
   grandTotalScope: GrandTotalScope;
 }
 

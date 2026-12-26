@@ -17,8 +17,7 @@ export function App() {
   );
 
   const appSettings = useAppSettings();
-  const nvgScintillationEnabled = appSettings.nvgScintillationEnabled ?? true;
-  useThemeEffect(appSettings.themeMode, nvgScintillationEnabled);
+  useThemeEffect(appSettings.themeMode);
 
   useEffect(() => {
     let active = true;
@@ -70,13 +69,6 @@ export function App() {
 
   return (
     <>
-      {appSettings.themeMode === 'NVG' && nvgScintillationEnabled && (
-        <div
-          data-testid="nvg-scintillation-overlay"
-          aria-hidden="true"
-          className="nvg-scintillation-overlay"
-        />
-      )}
       <SwUpdateBanner />
       <AppShell activeTab={activeTab} onSelectTab={setActiveTab} isOffline={isOffline}>
         {activeTab === 'dashboard' && <DashboardPage />}
