@@ -117,7 +117,7 @@ export interface AH64SemiannualSimProgress {
  */
 export function calculateGrandTotals(
   records: readonly FlightRecord[],
-  defaultAircraft: AircraftCode = 'UH-60L'
+  defaultAircraft: AircraftCode = 'UH-60M'
 ): CategoryTotals {
   const { label: seriesLabel, types: seriesTypes } = getSeriesGroup(defaultAircraft);
 

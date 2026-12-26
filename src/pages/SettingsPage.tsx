@@ -611,29 +611,25 @@ export function SettingsPage() {
           </select>
         </div>
 
-        {/* Custom Aircraft Management */}
-        <div className="pt-2 border-t border-[var(--border-subtle)] space-y-2">
-          <div className="flex items-center justify-between gap-2">
-            <h3 className="text-sm font-bold">Custom Aircraft</h3>
-            <button
-              type="button"
-              onClick={() => {
-                setNewCustomAircraftName('');
-                setCustomAircraftModalError(null);
-                setSelectCustomAsDefault(false);
-                setShowAddCustomAircraftModal(true);
-              }}
-              className="btn-secondary text-xs px-3 py-1.5"
-            >
-              <Plus className="h-3.5 w-3.5" />
-              Add Aircraft
-            </button>
-          </div>
-          {customAircraft.length === 0 ? (
-            <p className="text-xs text-[var(--text-secondary)]">
-              No custom aircraft saved yet. Add one here or choose &quot;Custom Aircraft...&quot; in any aircraft selector.
-            </p>
-          ) : (
+        {/* Custom Aircraft Management (shown on card only after custom aircraft have been added) */}
+        {customAircraft.length > 0 && (
+          <div className="pt-2 border-t border-[var(--border-subtle)] space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-sm font-bold">Custom Aircraft</h3>
+              <button
+                type="button"
+                onClick={() => {
+                  setNewCustomAircraftName('');
+                  setCustomAircraftModalError(null);
+                  setSelectCustomAsDefault(false);
+                  setShowAddCustomAircraftModal(true);
+                }}
+                className="btn-secondary text-xs px-3 py-1.5"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                Add Aircraft
+              </button>
+            </div>
             <div className="space-y-1.5">
               {customAircraft.map((acft) => {
                 const isActiveDefault = acft.name === appSettings.defaultAircraft;
@@ -668,8 +664,8 @@ export function SettingsPage() {
                 );
               })}
             </div>
-          )}
-        </div>
+          </div>
+        )}
       </section>
 
       {/* Section 2: Configurable Requirements */}
@@ -1516,7 +1512,7 @@ export function SettingsPage() {
         isOpen={showResetAppConfirm}
         title="Reset Entire Application?"
         message={
-          'This will permanently delete all flight entries, reset all requirements and settings to defaults (UH-60L, birth month April, Annual night tracking), restore default currencies and iteration counters, reset academics, and reload all 40 default OAATS classes.\n\nThis action cannot be undone.'
+          'This will permanently delete all flight entries, reset all requirements and settings to defaults (UH-60M, birth month April, Annual night tracking), restore default currencies and iteration counters, reset academics, and reload all 40 default OAATS classes.\n\nThis action cannot be undone.'
         }
         confirmText="Reset App"
         isDestructive

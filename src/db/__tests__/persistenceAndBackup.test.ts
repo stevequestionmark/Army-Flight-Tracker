@@ -81,7 +81,7 @@ function sampleFlight(overrides: Partial<FlightRecord> = {}): FlightRecord {
 }
 
 describe('Dexie Persistence, Seeding, Migrations, CSV & JSON Backup', () => {
-  it('seeds complete authoritative defaults (UH-60L, Annual Night, 40 OAATS, 7 missions, no CBRN in APART)', async () => {
+  it('seeds complete authoritative defaults (UH-60M, Annual Night, 40 OAATS, 7 missions, no CBRN in APART)', async () => {
     const appSettings = await testDb.appSettings.get(1);
     const reqSettings = await testDb.requirementSettings.get(1);
     const currencies = await testDb.currencyDefinitions.toArray();
@@ -90,7 +90,7 @@ describe('Dexie Persistence, Seeding, Migrations, CSV & JSON Backup', () => {
     const admin = await testDb.adminRequirements.toArray();
     const oaats = await testDb.oaatsItems.toArray();
 
-    expect(appSettings?.defaultAircraft).toBe('UH-60L');
+    expect(appSettings?.defaultAircraft).toBe('UH-60M');
     expect(appSettings?.birthMonth).toBe(4);
     expect(reqSettings?.nightTrackingPeriod).toBe('ANNUAL');
     expect(reqSettings?.semiannualNightHours).toBe(2.0);

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { AlertTriangle, Check, Copy, QrCode } from 'lucide-react';
 import QRCode from 'qrcode';
 import { PRODUCTION_APP_URL, resolveProductionAppUrl } from '../../config/appConfig';
+import { Modal } from '../common/Modal';
 
 interface ShareAppSectionProps {
   productionUrl?: string;
@@ -9,6 +10,7 @@ interface ShareAppSectionProps {
 
 export function ShareAppSection({ productionUrl = PRODUCTION_APP_URL }: ShareAppSectionProps) {
   const resolved = resolveProductionAppUrl(productionUrl);
+  const [isOpen, setIsOpen] = useState(false);
   const [qrSvg, setQrSvg] = useState<string>('');
   const [qrError, setQrError] = useState<string | null>(null);
   const [copyStatus, setCopyStatus] = useState<'idle' | 'copied' | 'failed'>('idle');
@@ -18,7 +20,7 @@ export function ShareAppSection({ productionUrl = PRODUCTION_APP_URL }: ShareApp
 
   useEffect(() => {
     let active = true;
-    if (!validUrl) {
+    if (!isOpen || !validUrl) {
       setQrSvg('');
       setQrError(null);
       return () => {
@@ -52,13 +54,18 @@ export function ShareAppSection({ productionUrl = PRODUCTION_APP_URL }: ShareApp
     return () => {
       active = false;
     };
-  }, [validUrl]);
+  }, [isOpen, validUrl]);
 
   useEffect(() => {
     if (copyStatus !== 'copied') return undefined;
     const timer = window.setTimeout(() => setCopyStatus('idle'), 3500);
     return () => window.clearTimeout(timer);
   }, [copyStatus]);
+
+  const handleClose = () => {
+    setIsOpen(false);
+    setCopyStatus('idle');
+  };
 
   const handleCopy = async () => {
     if (!validUrl) return;
@@ -81,106 +88,139 @@ export function ShareAppSection({ productionUrl = PRODUCTION_APP_URL }: ShareApp
   };
 
   return (
-    <section aria-label="Share App" className="card-surface p-4 space-y-3">
-      <div className="flex items-center gap-2">
-        <QrCode className="h-4 w-4 text-[var(--accent-primary)] shrink-0" />
-        <h2 className="text-base font-bold">Share App</h2>
+    <section aria-label="Share App" className="card-surface p-4">
+      <div className="flex items-center justify-between gap-3">
+        <div className="min-w-0">
+          <div className="flex items-center gap-2">
+            <QrCode className="h-4 w-4 text-[var(--accent-primary)] shrink-0" />
+            <h2 className="text-base font-bold">Share App</h2>
+          </div>
+          <p className="text-xs text-[var(--text-secondary)] mt-0.5">
+            Open QR code and copyable link to install on another device.
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => {
+            setCopyStatus('idle');
+            setIsOpen(true);
+          }}
+          className="btn-primary text-xs px-3 py-2 shrink-0"
+        >
+          <QrCode className="h-4 w-4" />
+          Share App
+        </button>
       </div>
 
-      {!resolved.ok ? (
-        <div
-          role="alert"
-          className="rounded-xl bg-[var(--status-yellow-bg)] text-[var(--status-yellow)] p-3 text-xs font-semibold flex items-start gap-2"
-        >
-          <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
-          <span>{resolved.reason}</span>
-        </div>
-      ) : (
-        <div className="space-y-3">
-          <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
-            Scan this QR code with another phone&apos;s camera to open the Army Aviation Flight Tracker in a browser and install it.
-          </p>
-
-          {/* Local offline high-contrast QR code with quiet zone */}
-          <div className="flex justify-center">
-            {qrError ? (
-              <div
-                role="alert"
-                className="rounded-xl bg-[var(--status-red-bg)] text-[var(--status-red)] p-3 text-xs font-semibold"
-              >
-                {qrError}
-              </div>
-            ) : qrSvg ? (
-              <div
-                role="img"
-                aria-label={`QR code for ${resolved.url}`}
-                data-testid="share-app-qr"
-                className="rounded-2xl bg-white p-3 shadow-sm border border-[var(--border-subtle)] inline-block"
-                dangerouslySetInnerHTML={{ __html: qrSvg }}
-              />
-            ) : (
-              <div className="h-[244px] w-[244px] rounded-2xl bg-[var(--bg-card-subtle)] flex items-center justify-center text-xs text-[var(--text-secondary)]">
-                Generating QR code...
-              </div>
-            )}
+      <Modal
+        isOpen={isOpen}
+        title="Share App"
+        onClose={handleClose}
+        maxWidthClass="max-w-sm"
+        footer={
+          <div className="flex justify-end">
+            <button type="button" onClick={handleClose} className="btn-secondary">
+              Close
+            </button>
           </div>
-
-          {/* Readable, manually selectable website address */}
-          <div>
-            <label
-              htmlFor="share-app-url"
-              className="block text-[11px] font-semibold text-[var(--text-secondary)] mb-1"
-            >
-              Website Address
-            </label>
-            <input
-              ref={urlInputRef}
-              id="share-app-url"
-              type="text"
-              readOnly
-              value={resolved.url}
-              onFocus={(e) => e.currentTarget.select()}
-              className="input-field font-mono text-xs select-all"
-            />
-          </div>
-
-          <button
-            type="button"
-            onClick={handleCopy}
-            className="btn-primary w-full"
+        }
+      >
+        {!resolved.ok ? (
+          <div
+            role="alert"
+            className="rounded-xl bg-[var(--status-yellow-bg)] text-[var(--status-yellow)] p-3 text-xs font-semibold flex items-start gap-2"
           >
-            {copyStatus === 'copied' ? (
-              <>
-                <Check className="h-4 w-4" />
-                Copied Website Address
-              </>
-            ) : (
-              <>
-                <Copy className="h-4 w-4" />
-                Copy Website Address
-              </>
+            <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
+            <span>{resolved.reason}</span>
+          </div>
+        ) : (
+          <div className="space-y-3">
+            <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
+              Scan this QR code with another phone&apos;s camera to open the Army Aviation Flight Tracker in a browser and install it.
+            </p>
+
+            {/* Local offline high-contrast QR code with quiet zone */}
+            <div className="flex justify-center">
+              {qrError ? (
+                <div
+                  role="alert"
+                  className="rounded-xl bg-[var(--status-red-bg)] text-[var(--status-red)] p-3 text-xs font-semibold"
+                >
+                  {qrError}
+                </div>
+              ) : qrSvg ? (
+                <div
+                  role="img"
+                  aria-label={`QR code for ${resolved.url}`}
+                  data-testid="share-app-qr"
+                  className="rounded-2xl bg-white p-3 shadow-sm border border-[var(--border-subtle)] inline-block"
+                  dangerouslySetInnerHTML={{ __html: qrSvg }}
+                />
+              ) : (
+                <div className="h-[244px] w-[244px] rounded-2xl bg-[var(--bg-card-subtle)] flex items-center justify-center text-xs text-[var(--text-secondary)]">
+                  Generating QR code...
+                </div>
+              )}
+            </div>
+
+            {/* Readable, manually selectable website address */}
+            <div>
+              <label
+                htmlFor="share-app-url"
+                className="block text-[11px] font-semibold text-[var(--text-secondary)] mb-1"
+              >
+                Website Address
+              </label>
+              <input
+                ref={urlInputRef}
+                id="share-app-url"
+                type="text"
+                readOnly
+                value={resolved.url}
+                onFocus={(e) => e.currentTarget.select()}
+                className="input-field font-mono text-xs select-all"
+              />
+            </div>
+
+            <button
+              type="button"
+              onClick={handleCopy}
+              className="btn-primary w-full"
+            >
+              {copyStatus === 'copied' ? (
+                <>
+                  <Check className="h-4 w-4" />
+                  Copied Website Address
+                </>
+              ) : (
+                <>
+                  <Copy className="h-4 w-4" />
+                  Copy Website Address
+                </>
+              )}
+            </button>
+
+            {copyStatus === 'copied' && (
+              <p
+                role="status"
+                className="text-xs font-semibold text-[var(--status-green)] text-center"
+              >
+                Website address copied to clipboard.
+              </p>
             )}
-          </button>
 
-          {copyStatus === 'copied' && (
-            <p
-              role="status"
-              className="text-xs font-semibold text-[var(--status-green)] text-center"
-            >
-              Website address copied to clipboard.
-            </p>
-          )}
-
-          {copyStatus === 'failed' && (
-            <p
-              role="alert"
-              className="text-xs font-semibold text-[var(--status-yellow)]"
-            >
-              Clipboard access was blocked. Select the website address above to copy it manually.
-            </p>
-          )}
-        </div>
-      )}
+            {copyStatus === 'failed' && (
+              <p
+                role="alert"
+                className="text-xs font-semibold text-[var(--status-yellow)]"
+              >
+                Clipboard access was blocked. Select the website address above to copy it manually.
+              </p>
+            )}
+          </div>
+        )}
+      </Modal>
     </section>
   );
 }

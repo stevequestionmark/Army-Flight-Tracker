@@ -12,7 +12,7 @@ import { db as defaultDb, type FlightTrackerDatabase } from './database';
 export function createDefaultAppSettings(): AppSettings {
   return {
     id: 1,
-    defaultAircraft: 'UH-60L',
+    defaultAircraft: 'UH-60M',
     birthMonth: 4, // April
     defaultDuty: 'PI',
     homeAirport: '',
@@ -23,7 +23,7 @@ export function createDefaultAppSettings(): AppSettings {
 }
 
 export function createDefaultRequirementSettings(): RequirementSettings {
-  const defaults = getAirframeRequirementDefaults('UH-60L');
+  const defaults = getAirframeRequirementDefaults('UH-60M');
   return {
     id: 1,
     semiannualTotalHours: defaults.semiannualTotalHours,

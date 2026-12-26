@@ -95,7 +95,7 @@ describe('Army Aviation Flight Tracker PWA UI Flows', () => {
     });
   });
 
-  it('edits and deletes a flight record with confirmation, preserves UH-60L across simulator toggle, and persists Dashboard summary tab', async () => {
+  it('edits and deletes a flight record with confirmation, preserves UH-60M across simulator toggle, and persists Dashboard summary tab', async () => {
     const user = userEvent.setup();
     render(<App />);
 
@@ -109,7 +109,7 @@ describe('Army Aviation Flight Tracker PWA UI Flows', () => {
       expect(screen.getByRole('tab', { name: 'Duty / Mission' })).toHaveAttribute('aria-selected', 'true');
     });
 
-    // Go to Flight Log, create a flight, toggle Simulator -> Aircraft and ensure UH-60L stays selected
+    // Go to Flight Log, create a flight, toggle Simulator -> Aircraft and ensure UH-60M stays selected
     await user.click(screen.getAllByRole('button', { name: 'Flight Log' })[0]);
     await waitFor(() => {
       expect(screen.getByRole('heading', { name: 'Flight Log' })).toBeInTheDocument();
@@ -117,9 +117,9 @@ describe('Army Aviation Flight Tracker PWA UI Flows', () => {
 
     await user.click(screen.getAllByRole('button', { name: 'Add Flight' })[0]);
     await user.click(screen.getByRole('radio', { name: 'Simulator' }));
-    expect(screen.getByLabelText('Simulator Variant')).toHaveValue('2B60L');
+    expect(screen.getByLabelText('Simulator Variant')).toHaveValue('2B60M');
     await user.click(screen.getByRole('radio', { name: 'Aircraft' }));
-    expect(screen.getByRole('combobox', { name: 'Aircraft' })).toHaveValue('UH-60L');
+    expect(screen.getByRole('combobox', { name: 'Aircraft' })).toHaveValue('UH-60M');
 
     await user.type(screen.getByLabelText(/Tail Number/i), '20-77777');
     await user.type(screen.getByLabelText(/^Day/i), '2.0');
@@ -142,7 +142,7 @@ describe('Army Aviation Flight Tracker PWA UI Flows', () => {
     await waitFor(() => {
       expect(screen.getByText(/20-77777/)).toBeInTheDocument();
     });
-    await user.click(screen.getByRole('button', { name: /Edit UH-60L aircraft entry/i }));
+    await user.click(screen.getByRole('button', { name: /Edit UH-60M aircraft entry/i }));
     expect(screen.getByRole('heading', { name: 'Edit Flight Record' })).toBeInTheDocument();
 
     const dayInput = screen.getByLabelText(/^Day/i);
@@ -156,7 +156,7 @@ describe('Army Aviation Flight Tracker PWA UI Flows', () => {
     });
 
     // Re-open edit modal and permanently delete with confirmation
-    await user.click(screen.getByRole('button', { name: /Edit UH-60L aircraft entry/i }));
+    await user.click(screen.getByRole('button', { name: /Edit UH-60M aircraft entry/i }));
     await user.click(screen.getByRole('button', { name: 'Delete' }));
     expect(screen.getByRole('heading', { name: 'Delete Flight Record' })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Delete' }));
@@ -451,6 +451,19 @@ describe('Army Aviation Flight Tracker PWA UI Flows', () => {
       expect(screen.getByRole('heading', { name: 'Dashboard' })).toBeInTheDocument();
     });
 
+    // 0. On initial load with no custom aircraft, Settings hides the Custom Aircraft card section
+    // while keeping "Custom Aircraft..." in the Default Aircraft dropdown
+    await user.click(screen.getAllByRole('button', { name: 'Settings' })[0]);
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: 'Settings' })).toBeInTheDocument();
+    });
+    expect(screen.queryByRole('heading', { name: 'Custom Aircraft' })).not.toBeInTheDocument();
+    expect(
+      Array.from(screen.getByLabelText('Default Aircraft').querySelectorAll('option')).map(
+        (o) => o.textContent
+      )
+    ).toContain('Custom Aircraft...');
+
     // 1. Flight Log displays untouched legacy total (2.5 Hours) and allows adding a custom aircraft flight
     await user.click(screen.getAllByRole('button', { name: 'Flight Log' })[0]);
     await waitFor(() => {
@@ -499,11 +512,14 @@ describe('Army Aviation Flight Tracker PWA UI Flows', () => {
       expect(screen.getByTestId('flight-log-summary')).toHaveTextContent('2 Records | 3.5 Hours');
     });
 
-    // 4. Settings: verify HH-60L/HH-60M/MV-75 + Bell 407 in Default Aircraft, unconfigured Dashboard state, and Share App section
+    // 4. Settings: verify Custom Aircraft list now appears on card (since Bell 407 was added),
+    // HH-60L/HH-60M/MV-75 + Bell 407 appear in Default Aircraft, unconfigured Dashboard state, and Share App pop-up
     await user.click(screen.getAllByRole('button', { name: 'Settings' })[0]);
     await waitFor(() => {
       expect(screen.getByRole('heading', { name: 'Settings' })).toBeInTheDocument();
     });
+    expect(screen.getByRole('heading', { name: 'Custom Aircraft' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Remove Bell 407' })).toBeInTheDocument();
 
     const defaultAcftSelect = screen.getByLabelText('Default Aircraft');
     expect(Array.from(defaultAcftSelect.querySelectorAll('option')).map((o) => o.textContent)).toEqual(
@@ -514,11 +530,15 @@ describe('Army Aviation Flight Tracker PWA UI Flows', () => {
     await user.selectOptions(defaultAcftSelect, 'MV-75');
     await user.click(screen.getByRole('button', { name: 'Apply Airframe Defaults' }));
 
-    // Verify Share App section renders QR code and exact production URL
+    // Verify Share App QR code is hidden until clicking the compact Share App button
+    expect(screen.queryByTestId('share-app-qr')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Share App/i }));
     expect(await screen.findByTestId('share-app-qr')).toBeInTheDocument();
     expect(screen.getByLabelText('Website Address')).toHaveValue(
       'https://army-flight-tracker.stevequestionmark.workers.dev'
     );
+    await user.click(screen.getByRole('button', { name: 'Close' }));
+    expect(screen.queryByTestId('share-app-qr')).not.toBeInTheDocument();
 
     await user.click(screen.getAllByRole('button', { name: 'Dashboard' })[0]);
     await waitFor(() => {

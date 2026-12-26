@@ -197,26 +197,36 @@ describe('FlightHourCalculator', () => {
     expect(annual!.isAllAnnualMet).toBe(true);
   });
 
-  it('groups aircraft series and aggregates Duty / Mission totals across all aircraft', () => {
+  it('groups aircraft series (including HH-60L/M with UH-60) and aggregates Duty / Mission totals across all aircraft', () => {
     const records = [
       makeFlight({ id: 1, aircraftType: 'UH-60M', dutyPosition: 'PC', missionSymbol: 'T', totalTenths: 50 }),
       makeFlight({ id: 2, aircraftType: 'UH-60V', dutyPosition: 'PI', missionSymbol: 'C', totalTenths: 30 }),
-      makeFlight({ id: 3, aircraftType: 'UH-60A', dutyPosition: 'PC', missionSymbol: 'T', totalTenths: 20 }),
+      makeFlight({ id: 3, aircraftType: 'HH-60M', dutyPosition: 'PI', missionSymbol: 'T', totalTenths: 15 }),
+      makeFlight({ id: 4, aircraftType: 'UH-60A', dutyPosition: 'PC', missionSymbol: 'T', totalTenths: 20 }),
+      makeFlight({ id: 5, aircraftType: 'HH-60L', dutyPosition: 'PC', missionSymbol: 'T', totalTenths: 10 }),
     ];
 
     const totalsM = calculateGrandTotals(records, 'UH-60M');
-    expect(totalsM.seriesAircraftLabel).toBe('UH-60M/V');
-    expect(totalsM.seriesAircraftHours).toBe(8.0);
+    expect(totalsM.seriesAircraftLabel).toBe('UH/HH-60M/V');
+    expect(totalsM.seriesAircraftHours).toBe(9.5);
+
+    const totalsHHM = calculateGrandTotals(records, 'HH-60M');
+    expect(totalsHHM.seriesAircraftLabel).toBe('UH/HH-60M/V');
+    expect(totalsHHM.seriesAircraftHours).toBe(9.5);
 
     const totalsL = calculateGrandTotals(records, 'UH-60L');
-    expect(totalsL.seriesAircraftLabel).toBe('UH-60A/L');
-    expect(totalsL.seriesAircraftHours).toBe(2.0);
+    expect(totalsL.seriesAircraftLabel).toBe('UH/HH-60A/L');
+    expect(totalsL.seriesAircraftHours).toBe(3.0);
+
+    const totalsHHL = calculateGrandTotals(records, 'HH-60L');
+    expect(totalsHHL.seriesAircraftLabel).toBe('UH/HH-60A/L');
+    expect(totalsHHL.seriesAircraftHours).toBe(3.0);
 
     const dm = calculateDutyMissionTotals(records);
-    expect(dm.dutyTotals.find((d) => d.code === 'PC')?.hours).toBe(7.0);
-    expect(dm.dutyTotals.find((d) => d.code === 'PI')?.hours).toBe(3.0);
+    expect(dm.dutyTotals.find((d) => d.code === 'PC')?.hours).toBe(8.0);
+    expect(dm.dutyTotals.find((d) => d.code === 'PI')?.hours).toBe(4.5);
     expect(dm.dutyTotals.find((d) => d.code === 'CP')).toBeUndefined();
-    expect(dm.missionTotals.find((m) => m.code === 'T')?.hours).toBe(7.0);
+    expect(dm.missionTotals.find((m) => m.code === 'T')?.hours).toBe(9.5);
     expect(dm.missionTotals.find((m) => m.code === 'C')?.hours).toBe(3.0);
   });
 

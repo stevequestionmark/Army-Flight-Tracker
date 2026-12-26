@@ -51,8 +51,8 @@ export const AIRCRAFT_DEFINITIONS: readonly AircraftDefinition[] = [
   { code: 'UH-60L', enumKey: 'UH_60L', displayName: 'UH-60L', defaultSimVariant: '2B60L', isFlyable: true, isHistorical: false, isSimulatorOnly: false, isAH64: false },
   { code: 'UH-60M', enumKey: 'UH_60M', displayName: 'UH-60M', defaultSimVariant: '2B60M', isFlyable: true, isHistorical: false, isSimulatorOnly: false, isAH64: false },
   { code: 'UH-60V', enumKey: 'UH_60V', displayName: 'UH-60V', defaultSimVariant: '2B60M', isFlyable: true, isHistorical: false, isSimulatorOnly: false, isAH64: false },
-  { code: 'HH-60L', enumKey: 'HH_60L', displayName: 'HH-60L', defaultSimVariant: null, isFlyable: true, isHistorical: false, isSimulatorOnly: false, isAH64: false },
-  { code: 'HH-60M', enumKey: 'HH_60M', displayName: 'HH-60M', defaultSimVariant: null, isFlyable: true, isHistorical: false, isSimulatorOnly: false, isAH64: false },
+  { code: 'HH-60L', enumKey: 'HH_60L', displayName: 'HH-60L', defaultSimVariant: '2B60L', isFlyable: true, isHistorical: false, isSimulatorOnly: false, isAH64: false },
+  { code: 'HH-60M', enumKey: 'HH_60M', displayName: 'HH-60M', defaultSimVariant: '2B60M', isFlyable: true, isHistorical: false, isSimulatorOnly: false, isAH64: false },
   { code: 'UH-72A', enumKey: 'UH_72A', displayName: 'UH-72A', defaultSimVariant: '2B72A', isFlyable: true, isHistorical: false, isSimulatorOnly: false, isAH64: false },
   { code: 'UH-72B', enumKey: 'UH_72B', displayName: 'UH-72B', defaultSimVariant: null, isFlyable: true, isHistorical: false, isSimulatorOnly: false, isAH64: false },
   { code: 'CH-47F', enumKey: 'CH_47F', displayName: 'CH-47F', defaultSimVariant: '2B47F', isFlyable: true, isHistorical: false, isSimulatorOnly: false, isAH64: false },
@@ -128,10 +128,12 @@ export function getSeriesGroup(code: AircraftCode): { label: string; types: Read
   switch (code) {
     case 'UH-60A':
     case 'UH-60L':
-      return { label: 'UH-60A/L', types: new Set<AircraftCode>(['UH-60A', 'UH-60L']) };
+    case 'HH-60L':
+      return { label: 'UH/HH-60A/L', types: new Set<AircraftCode>(['UH-60A', 'UH-60L', 'HH-60L']) };
     case 'UH-60M':
     case 'UH-60V':
-      return { label: 'UH-60M/V', types: new Set<AircraftCode>(['UH-60M', 'UH-60V']) };
+    case 'HH-60M':
+      return { label: 'UH/HH-60M/V', types: new Set<AircraftCode>(['UH-60M', 'UH-60V', 'HH-60M']) };
     case 'AH-64D':
     case 'AH-64E':
       return { label: 'AH-64D/E', types: new Set<AircraftCode>(['AH-64D', 'AH-64E']) };
@@ -224,6 +226,8 @@ export function getAirframeRequirementDefaults(code: AircraftCode): AirframeRequ
     case 'UH-60L':
     case 'UH-60M':
     case 'UH-60V':
+    case 'HH-60L':
+    case 'HH-60M':
       return {
         semiannualTotalHours: 48.0,
         semiannualNightHours: 2.0,

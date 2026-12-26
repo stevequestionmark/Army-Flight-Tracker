@@ -92,18 +92,31 @@ describe('FlightValidationService', () => {
 
   it('preserves matching fallback airframe when mapping simulator back to flyable aircraft', () => {
     expect(getPrimaryFlyableForSimulator('2B60L', 'UH-60L')).toBe('UH-60L');
+    expect(getPrimaryFlyableForSimulator('2B60L', 'HH-60L')).toBe('HH-60L');
     expect(getPrimaryFlyableForSimulator('2B60M', 'UH-60V')).toBe('UH-60V');
-    expect(getPrimaryFlyableForSimulator('2B64E', 'UH-60L')).toBe('AH-64E');
+    expect(getPrimaryFlyableForSimulator('2B60M', 'HH-60M')).toBe('HH-60M');
+    expect(getPrimaryFlyableForSimulator('2B64E', 'UH-60M')).toBe('AH-64E');
   });
 
-  it('includes HH-60L, HH-60M, MV-75 and custom aircraft without assigning inappropriate minimums or series groups', () => {
+  it('matches HH-60L/HH-60M to UH-60 minimums, simulators, and series groups while keeping MV-75 and custom aircraft neutral', () => {
     const flyableCodes = FLYABLE_AIRCRAFT.map((a) => a.code);
     expect(flyableCodes).toContain('HH-60L');
     expect(flyableCodes).toContain('HH-60M');
     expect(flyableCodes).toContain('MV-75');
 
-    // None of HH-60L, HH-60M, MV-75, or custom aircraft should inherit UH-60 requirements
-    for (const code of ['HH-60L', 'HH-60M', 'MV-75', 'UH-1H'] as const) {
+    // HH-60L and HH-60M match UH-60 minimums, simulators, and series groups
+    const uh60Defaults = getAirframeRequirementDefaults('UH-60M');
+    expect(getAirframeRequirementDefaults('HH-60L')).toEqual(uh60Defaults);
+    expect(getAirframeRequirementDefaults('HH-60M')).toEqual(uh60Defaults);
+    expect(getAircraftDefinition('HH-60L').defaultSimVariant).toBe('2B60L');
+    expect(getAircraftDefinition('HH-60M').defaultSimVariant).toBe('2B60M');
+    expect(getSeriesGroup('HH-60L').label).toBe('UH/HH-60A/L');
+    expect(Array.from(getSeriesGroup('HH-60L').types)).toEqual(['UH-60A', 'UH-60L', 'HH-60L']);
+    expect(getSeriesGroup('HH-60M').label).toBe('UH/HH-60M/V');
+    expect(Array.from(getSeriesGroup('HH-60M').types)).toEqual(['UH-60M', 'UH-60V', 'HH-60M']);
+
+    // MV-75 and custom aircraft remain neutral/unconfigured and ungrouped
+    for (const code of ['MV-75', 'UH-1H'] as const) {
       const defaults = getAirframeRequirementDefaults(code);
       expect(defaults.semiannualTotalHours).toBe(0);
       expect(defaults.semiannualNvgHours).toBe(0);
@@ -119,7 +132,7 @@ describe('FlightValidationService', () => {
     expect(getAirframeRequirementDefaults('UH-60L').semiannualTotalHours).toBe(48.0);
     expect(getAirframeRequirementDefaults('AH-64E').semiannualTotalHours).toBe(70.0);
 
-    // Custom aircraft definition is neutral and does not fall back to UH-60L
+    // Custom aircraft definition is neutral and does not fall back to UH-60
     const customDef = getAircraftDefinition('Bell 407');
     expect(customDef.code).toBe('Bell 407');
     expect(customDef.displayName).toBe('Bell 407');

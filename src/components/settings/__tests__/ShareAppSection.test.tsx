@@ -30,7 +30,7 @@ describe('ShareAppSection & Production URL Configuration', () => {
     expect(resolveProductionAppUrl('not-a-url').ok).toBe(false);
   });
 
-  it('renders an offline SVG QR code encoding the exact production URL and copies to clipboard', async () => {
+  it('hides QR code behind a compact button and opens a pop-up dialog with offline SVG QR and clipboard copy', async () => {
     const user = userEvent.setup();
     const writeText = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue(undefined);
 
@@ -52,6 +52,14 @@ describe('ShareAppSection & Production URL Configuration', () => {
     );
 
     render(<ShareAppSection />);
+
+    // Initially collapsed: QR code and URL field are not visible inline
+    expect(screen.queryByTestId('share-app-qr')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Website Address')).not.toBeInTheDocument();
+
+    // Clicking the compact Share App button opens the pop-up dialog
+    await user.click(screen.getByRole('button', { name: /Share App/i }));
+    expect(screen.getByRole('dialog', { name: 'Share App' })).toBeInTheDocument();
 
     const qrContainer = await screen.findByTestId('share-app-qr');
     const renderedSvg = qrContainer.querySelector('svg');
@@ -83,6 +91,11 @@ describe('ShareAppSection & Production URL Configuration', () => {
       );
     });
     expect(screen.getByText('Website address copied to clipboard.')).toBeInTheDocument();
+
+    // Closing the modal hides the QR code again
+    await user.click(screen.getByRole('button', { name: 'Close' }));
+    expect(screen.queryByRole('dialog', { name: 'Share App' })).not.toBeInTheDocument();
+    expect(screen.queryByTestId('share-app-qr')).not.toBeInTheDocument();
   });
 
   it('handles clipboard failure gracefully without showing a success message', async () => {
@@ -91,6 +104,7 @@ describe('ShareAppSection & Production URL Configuration', () => {
 
     render(<ShareAppSection />);
 
+    await user.click(screen.getByRole('button', { name: /Share App/i }));
     await screen.findByTestId('share-app-qr');
     await user.click(screen.getByRole('button', { name: /Copy Website Address/i }));
 
@@ -102,8 +116,11 @@ describe('ShareAppSection & Production URL Configuration', () => {
     expect(screen.queryByText('Website address copied to clipboard.')).not.toBeInTheDocument();
   });
 
-  it('displays a clear configuration warning and no QR code when production URL is missing or localhost', () => {
+  it('displays a clear configuration warning and no QR code in the dialog when production URL is missing or localhost', async () => {
+    const user = userEvent.setup();
     const { rerender } = render(<ShareAppSection productionUrl="" />);
+
+    await user.click(screen.getByRole('button', { name: /Share App/i }));
     expect(screen.getByRole('alert')).toHaveTextContent(/not configured/i);
     expect(screen.queryByTestId('share-app-qr')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Copy Website Address/i })).not.toBeInTheDocument();

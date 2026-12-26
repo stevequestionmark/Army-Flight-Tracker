@@ -278,9 +278,9 @@ export function parseAndValidateBackupJson(jsonText: string): BackupParseResult 
       parseAircraftCode(rawAcft, Array.from(customAircraftMap.values())) ??
       registerCustomAircraft(rawAcft);
     if (!parsedAcft) {
-      warnings.push(`Flight #${i + 1}: missing aircraft designation, defaulted to UH-60L.`);
+      warnings.push(`Flight #${i + 1}: missing aircraft designation, defaulted to UH-60M.`);
     }
-    const aircraftType: AircraftCode = parsedAcft ?? 'UH-60L';
+    const aircraftType: AircraftCode = parsedAcft ?? 'UH-60M';
     const recordType = asString(entry.recordType).toUpperCase().includes('SIM') ? 'SIMULATOR' : 'AIRCRAFT';
     const dutyPosition = parseDutyPosition(asString(entry.dutyPosition)) ?? 'PI';
     const rawMission = asString(entry.missionSymbol, 'T').trim().toUpperCase();

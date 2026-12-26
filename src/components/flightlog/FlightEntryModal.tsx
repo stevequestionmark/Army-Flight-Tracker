@@ -103,7 +103,7 @@ export function FlightEntryModal({
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
 
-  // Determine whether the current simulator entry uses an unmapped aircraft (e.g., HH-60L/M, MV-75, UH-72B, C-12, or custom)
+  // Determine whether the current simulator entry uses an unmapped aircraft (e.g., MV-75, UH-72B, C-12, or custom)
   const currentAcftDef = getAircraftDefinition(aircraftType);
   const isUnmappedSimulator =
     recordType === 'SIMULATOR' &&
