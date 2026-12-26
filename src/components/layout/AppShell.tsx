@@ -25,7 +25,7 @@ const NAV_ITEMS: ReadonlyArray<{ id: NavTab; label: string; icon: typeof LayoutD
 
 export function AppShell({ activeTab, onSelectTab, isOffline, children }: AppShellProps) {
   return (
-    <div className="min-h-dvh flex flex-col md:flex-row bg-[var(--bg-surface)] text-[var(--text-primary)]">
+    <div className="min-h-dvh flex flex-col md:flex-row app-surface-bg text-[var(--text-primary)]">
       {/* Desktop Left Navigation Rail */}
       <aside
         aria-label="Primary navigation"
@@ -61,7 +61,7 @@ export function AppShell({ activeTab, onSelectTab, isOffline, children }: AppShe
                 aria-current={active ? 'page' : undefined}
                 className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold transition-colors cursor-pointer ${
                   active
-                    ? 'bg-[var(--accent-container)] text-[var(--accent-on-container)]'
+                    ? 'nav-item-active'
                     : 'text-[var(--text-secondary)] hover:bg-[var(--bg-card-subtle)] hover:text-[var(--text-primary)]'
                 }`}
               >
@@ -117,7 +117,7 @@ export function AppShell({ activeTab, onSelectTab, isOffline, children }: AppShe
               >
                 <span
                   className={`flex items-center justify-center rounded-full px-3.5 py-1 transition-colors ${
-                    active ? 'bg-[var(--accent-container)] text-[var(--accent-on-container)]' : ''
+                    active ? 'nav-item-active' : ''
                   }`}
                 >
                   <Icon className="h-5 w-5" />

@@ -2,7 +2,14 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
-:root {
+/* ============================================================================
+   Centralized Theme Tokens
+   Default (:root / data-theme="light"): Army Aviation Light
+   ============================================================================ */
+:root,
+[data-theme="light"] {
+  color-scheme: light;
+
   --army-green: #2c3e2d;
   --army-green-dark: #1b281c;
   --army-gold: #d4af37;
@@ -19,15 +26,34 @@
   --accent-container: #f3e5ab;
   --accent-on-container: #1b281c;
 
+  --badge-sim-bg: #d4af37;
+  --badge-sim-text: #1b281c;
+  --selection-bg: rgba(212, 175, 55, 0.3);
+
   --status-green: #2e7d32;
   --status-green-bg: #e8f5e9;
-  --status-yellow: #c85a00;
+  --status-green-border: rgba(46, 125, 50, 0.28);
+  --status-yellow: #b45309;
   --status-yellow-bg: #fff3e0;
-  --status-red: #d32f2f;
+  --status-yellow-border: rgba(180, 83, 9, 0.3);
+  --status-red: #c62828;
   --status-red-bg: #ffebee;
+  --status-red-border: rgba(198, 40, 40, 0.28);
+  --status-red-on: #ffffff;
+
+  --card-radius: 1rem;
+  --card-shadow: none;
+  --active-control-shadow: none;
+  --heading-glow: none;
+  --surface-pattern: none;
+  --surface-pattern-size: auto;
 }
 
-.dark {
+/* Dark Theme */
+.dark,
+[data-theme="dark"] {
+  color-scheme: dark;
+
   --bg-surface: #121413;
   --bg-card: #1e2220;
   --bg-card-subtle: #252b27;
@@ -39,12 +65,195 @@
   --accent-container: #2c3e2d;
   --accent-on-container: #f3e5ab;
 
+  --badge-sim-bg: #d4af37;
+  --badge-sim-text: #1b281c;
+  --selection-bg: rgba(212, 175, 55, 0.3);
+
   --status-green: #66bb6a;
   --status-green-bg: rgba(46, 125, 50, 0.22);
+  --status-green-border: rgba(102, 187, 106, 0.35);
   --status-yellow: #ffb74d;
   --status-yellow-bg: rgba(237, 108, 2, 0.22);
+  --status-yellow-border: rgba(255, 183, 77, 0.38);
   --status-red: #ef5350;
   --status-red-bg: rgba(211, 47, 47, 0.24);
+  --status-red-border: rgba(239, 83, 80, 0.38);
+  --status-red-on: #ffffff;
+
+  --card-radius: 1rem;
+  --card-shadow: none;
+  --active-control-shadow: none;
+  --heading-glow: none;
+  --surface-pattern: none;
+  --surface-pattern-size: auto;
+}
+
+/* ============================================================================
+   Theme 1: NVG / Night Vision
+   Deep black & dark green backgrounds, phosphor-green hierarchy, subtle glow
+   ============================================================================ */
+[data-theme="nvg"] {
+  color-scheme: dark;
+
+  --bg-surface: #030804;
+  --bg-card: #071409;
+  --bg-card-subtle: #0c1f10;
+  --border-subtle: #194722;
+  --text-primary: #86ff9a;
+  --text-secondary: #48b85b;
+  --accent-primary: #4dff6b;
+  --accent-on-primary: #031206;
+  --accent-container: #0f3016;
+  --accent-on-container: #a8ffb6;
+
+  --badge-sim-bg: #16441f;
+  --badge-sim-text: #a8ffb6;
+  --selection-bg: rgba(77, 255, 107, 0.28);
+
+  /* Distinct status hues & borders preserved for rapid night readability */
+  --status-green: #5cff7a;
+  --status-green-bg: rgba(60, 255, 95, 0.14);
+  --status-green-border: rgba(92, 255, 122, 0.58);
+  --status-yellow: #f2cf4e;
+  --status-yellow-bg: rgba(242, 207, 78, 0.15);
+  --status-yellow-border: rgba(242, 207, 78, 0.65);
+  --status-red: #ff6b6b;
+  --status-red-bg: rgba(255, 92, 92, 0.16);
+  --status-red-border: rgba(255, 107, 107, 0.72);
+  --status-red-on: #190404;
+
+  --card-radius: 0.875rem;
+  --card-shadow: 0 0 0 1px rgba(77, 255, 107, 0.08), inset 0 1px 0 rgba(134, 255, 154, 0.07);
+  --active-control-shadow: 0 0 0 1px rgba(77, 255, 107, 0.45), 0 0 12px rgba(77, 255, 107, 0.2);
+  --heading-glow: 0 0 10px rgba(77, 255, 107, 0.24);
+  --surface-pattern: radial-gradient(circle at 50% 0%, rgba(28, 92, 39, 0.16), transparent 65%);
+  --surface-pattern-size: 100% 100%;
+}
+
+/* ============================================================================
+   Theme 2: Cockpit / Avionics
+   Modern helicopter MFD blue-black panels, cyan/blue accents, amber highlights
+   ============================================================================ */
+[data-theme="cockpit"] {
+  color-scheme: dark;
+
+  --bg-surface: #080d14;
+  --bg-card: #0f1723;
+  --bg-card-subtle: #162233;
+  --border-subtle: #243955;
+  --text-primary: #e6f1fa;
+  --text-secondary: #8aa3bf;
+  --accent-primary: #38bdf8;
+  --accent-on-primary: #04141f;
+  --accent-container: #102b44;
+  --accent-on-container: #7dd3fc;
+
+  --badge-sim-bg: rgba(245, 176, 65, 0.2);
+  --badge-sim-text: #f8c456;
+  --selection-bg: rgba(56, 189, 248, 0.28);
+
+  --status-green: #34d399;
+  --status-green-bg: rgba(16, 185, 129, 0.16);
+  --status-green-border: rgba(52, 211, 153, 0.42);
+  --status-yellow: #fbbf24;
+  --status-yellow-bg: rgba(245, 158, 11, 0.18);
+  --status-yellow-border: rgba(251, 191, 36, 0.48);
+  --status-red: #f87171;
+  --status-red-bg: rgba(239, 68, 68, 0.18);
+  --status-red-border: rgba(248, 113, 113, 0.5);
+  --status-red-on: #190505;
+
+  --card-radius: 0.625rem;
+  --card-shadow: inset 0 1px 0 rgba(125, 211, 252, 0.08), 0 1px 3px rgba(0, 0, 0, 0.38);
+  --active-control-shadow: 0 0 0 1px rgba(56, 189, 248, 0.45), 0 0 10px rgba(56, 189, 248, 0.16);
+  --heading-glow: none;
+  --surface-pattern:
+    linear-gradient(to right, rgba(56, 189, 248, 0.04) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(56, 189, 248, 0.04) 1px, transparent 1px);
+  --surface-pattern-size: 24px 24px;
+}
+
+/* ============================================================================
+   Theme 3: Tactical / Field
+   Low-gloss matte olive drab, charcoal, muted tan, subdued brass/gold accents
+   ============================================================================ */
+[data-theme="tactical"] {
+  color-scheme: dark;
+
+  --bg-surface: #161915;
+  --bg-card: #21261f;
+  --bg-card-subtle: #2a3127;
+  --border-subtle: #3d4738;
+  --text-primary: #ece9df;
+  --text-secondary: #a8ab9b;
+  --accent-primary: #c5a352;
+  --accent-on-primary: #171a14;
+  --accent-container: #333d2d;
+  --accent-on-container: #e6d7a8;
+
+  --badge-sim-bg: #c5a352;
+  --badge-sim-text: #171a14;
+  --selection-bg: rgba(197, 163, 82, 0.3);
+
+  --status-green: #6ec072;
+  --status-green-bg: rgba(76, 145, 80, 0.2);
+  --status-green-border: rgba(110, 192, 114, 0.4);
+  --status-yellow: #e6a944;
+  --status-yellow-bg: rgba(214, 149, 44, 0.2);
+  --status-yellow-border: rgba(230, 169, 68, 0.44);
+  --status-red: #e0625c;
+  --status-red-bg: rgba(204, 72, 66, 0.22);
+  --status-red-border: rgba(224, 98, 92, 0.46);
+  --status-red-on: #190706;
+
+  --card-radius: 0.75rem;
+  --card-shadow: 0 1px 2px rgba(0, 0, 0, 0.36);
+  --active-control-shadow: 0 0 0 1px rgba(197, 163, 82, 0.4);
+  --heading-glow: none;
+  --surface-pattern: radial-gradient(rgba(236, 233, 223, 0.028) 1px, transparent 0);
+  --surface-pattern-size: 6px 6px;
+}
+
+/* ============================================================================
+   Theme 4: Topographic / Flight Planning
+   Warm sand & khaki chart surfaces, forest green accents, subtle outer contours
+   ============================================================================ */
+[data-theme="topographic"] {
+  color-scheme: light;
+
+  --bg-surface: #ebe5d5;
+  --bg-card: #f7f3e9;
+  --bg-card-subtle: #e3dcc8;
+  --border-subtle: #c1b89e;
+  --text-primary: #1c241e;
+  --text-secondary: #4d594e;
+  --accent-primary: #264d36;
+  --accent-on-primary: #f7f3e9;
+  --accent-container: #d3e0d1;
+  --accent-on-container: #183322;
+
+  --badge-sim-bg: #c98a2c;
+  --badge-sim-text: #1c241e;
+  --selection-bg: rgba(38, 77, 54, 0.22);
+
+  --status-green: #1f6f43;
+  --status-green-bg: #dceee2;
+  --status-green-border: rgba(31, 111, 67, 0.34);
+  --status-yellow: #a35700;
+  --status-yellow-bg: #f8e8ce;
+  --status-yellow-border: rgba(163, 87, 0, 0.36);
+  --status-red: #b52a2a;
+  --status-red-bg: #f8dada;
+  --status-red-border: rgba(181, 42, 42, 0.34);
+  --status-red-on: #ffffff;
+
+  --card-radius: 0.85rem;
+  --card-shadow: 0 1px 3px rgba(38, 77, 54, 0.07);
+  --active-control-shadow: 0 0 0 1px rgba(38, 77, 54, 0.28);
+  --heading-glow: none;
+  /* Pure offline inline SVG topographic contour lines — applied ONLY to outer canvas, never behind inputs */
+  --surface-pattern: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240' viewBox='0 0 240 240'%3E%3Cg fill='none' stroke='%23264d36' stroke-opacity='0.085' stroke-width='1'%3E%3Cpath d='M-20 40 C 30 10, 90 15, 140 45 S 220 75, 260 40'/%3E%3Cpath d='M-20 95 C 40 60, 105 70, 155 100 S 220 130, 260 95'/%3E%3Cpath d='M-20 155 C 35 125, 95 140, 150 168 S 215 190, 260 155'/%3E%3Cpath d='M-20 212 C 45 182, 110 198, 160 220 S 225 235, 260 212'/%3E%3Cellipse cx='72' cy='68' rx='36' ry='18'/%3E%3Cellipse cx='72' cy='68' rx='18' ry='9'/%3E%3Cellipse cx='182' cy='176' rx='40' ry='20'/%3E%3Cellipse cx='182' cy='176' rx='20' ry='10'/%3E%3C/g%3E%3C/svg%3E");
+  --surface-pattern-size: 240px 240px;
 }
 
 html,
@@ -58,6 +267,27 @@ body {
   -webkit-tap-highlight-color: transparent;
 }
 
+::selection {
+  background-color: var(--selection-bg);
+}
+
+/* Outer application shell background (receives optional subtle grid/contour/matte surface pattern) */
+.app-surface-bg {
+  background-color: var(--bg-surface);
+  background-image: var(--surface-pattern);
+  background-size: var(--surface-pattern-size);
+}
+
+/* Theme-specific typographic polish */
+[data-theme="nvg"] h1,
+[data-theme="nvg"] h2 {
+  text-shadow: var(--heading-glow);
+}
+
+[data-theme="cockpit"] .tabular-nums {
+  letter-spacing: 0.015em;
+}
+
 /* Form controls */
 .input-field {
   width: 100%;
@@ -68,19 +298,34 @@ body {
   padding: 0.55rem 0.75rem;
   font-size: 0.9rem;
   line-height: 1.35;
-  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
 }
 
 .input-field:focus {
   outline: none;
   border-color: var(--accent-primary);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent-primary) 22%, transparent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent-primary) 24%, transparent);
+}
+
+[data-theme="nvg"] .input-field:focus {
+  box-shadow: 0 0 0 2px rgba(77, 255, 107, 0.3), 0 0 12px rgba(77, 255, 107, 0.18);
+}
+
+[data-theme="cockpit"] .input-field:focus {
+  box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.3), 0 0 10px rgba(56, 189, 248, 0.15);
 }
 
 .card-surface {
   background-color: var(--bg-card);
   border: 1px solid var(--border-subtle);
-  border-radius: 1rem;
+  border-radius: var(--card-radius);
+  box-shadow: var(--card-shadow);
+}
+
+.nav-item-active {
+  background-color: var(--accent-container);
+  color: var(--accent-on-container);
+  box-shadow: var(--active-control-shadow);
 }
 
 .btn-primary {
@@ -96,7 +341,8 @@ body {
   padding: 0.55rem 1rem;
   min-height: 2.5rem;
   cursor: pointer;
-  transition: opacity 0.15s ease, transform 0.1s ease;
+  box-shadow: var(--active-control-shadow);
+  transition: opacity 0.15s ease, transform 0.1s ease, box-shadow 0.15s ease;
 }
 
 .btn-primary:hover:not(:disabled) {
@@ -122,7 +368,7 @@ body {
   padding: 0.55rem 1rem;
   min-height: 2.5rem;
   cursor: pointer;
-  transition: background-color 0.15s ease;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
 }
 
 .btn-secondary:hover:not(:disabled) {
@@ -136,7 +382,7 @@ body {
   gap: 0.4rem;
   border-radius: 0.625rem;
   background-color: var(--status-red);
-  color: #ffffff;
+  color: var(--status-red-on);
   font-weight: 600;
   font-size: 0.875rem;
   padding: 0.55rem 1rem;
@@ -162,6 +408,47 @@ body {
 
 .btn-danger-outline:hover {
   background-color: var(--status-red-bg);
+}
+
+/* ============================================================================
+   NVG Scintillation Overlay
+   Ultra-lightweight tiled inline SVG fractalNoise + gentle tube vignette.
+   - pointer-events: none (never interferes with tapping, clicking, scrolling)
+   - Extremely subtle non-flickering opacity breathing
+   - Static fine grain when prefers-reduced-motion: reduce is active
+   ============================================================================ */
+@keyframes nvg-scintillate {
+  0% {
+    opacity: 0.048;
+  }
+  50% {
+    opacity: 0.068;
+  }
+  100% {
+    opacity: 0.052;
+  }
+}
+
+.nvg-scintillation-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  pointer-events: none;
+  user-select: none;
+  background-image:
+    radial-gradient(ellipse at center, transparent 62%, rgba(0, 12, 2, 0.36) 100%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160' viewBox='0 0 160 160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.88' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='matrix' values='0 0 0 0 0.2 0 0 0 0 1 0 0 0 0 0.35 0 0 0 1 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-size: 100% 100%, 160px 160px;
+  mix-blend-mode: screen;
+  opacity: 0.055;
+  animation: nvg-scintillate 4s ease-in-out infinite alternate;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nvg-scintillation-overlay {
+    animation: none;
+    opacity: 0.05;
+  }
 }
 
 /* Safe area padding for iOS standalone PWA */
