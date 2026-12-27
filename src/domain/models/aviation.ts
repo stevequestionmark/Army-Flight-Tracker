@@ -132,7 +132,7 @@ export function parseImportCondition(raw: string | null | undefined): FlightCond
 
 export type RequirementTrackingPeriod = 'SEMI_ANNUAL' | 'ANNUAL';
 
-export type ThemeMode = 'SYSTEM' | 'LIGHT' | 'DARK';
+export type ThemeMode = 'SYSTEM' | 'LIGHT' | 'DARK' | 'OLIVE_BRASS';
 
 export type GrandTotalScope = 'ALL_TIME' | 'DUTY_MISSION';
 

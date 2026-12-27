@@ -3,6 +3,8 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
+  color-scheme: light;
+
   --army-green: #2c3e2d;
   --army-green-dark: #1b281c;
   --army-gold: #d4af37;
@@ -18,6 +20,9 @@
   --accent-on-primary: #f7f9f7;
   --accent-container: #f3e5ab;
   --accent-on-container: #1b281c;
+  --sim-badge-bg: #d4af37;
+  --sim-badge-text: #1b281c;
+  --modal-backdrop: rgba(0, 0, 0, 0.6);
 
   --status-green: #2e7d32;
   --status-green-bg: #e8f5e9;
@@ -28,6 +33,8 @@
 }
 
 .dark {
+  color-scheme: dark;
+
   --bg-surface: #121413;
   --bg-card: #1e2220;
   --bg-card-subtle: #252b27;
@@ -38,6 +45,9 @@
   --accent-on-primary: #1b281c;
   --accent-container: #2c3e2d;
   --accent-on-container: #f3e5ab;
+  --sim-badge-bg: #d4af37;
+  --sim-badge-text: #1b281c;
+  --modal-backdrop: rgba(0, 0, 0, 0.6);
 
   --status-green: #66bb6a;
   --status-green-bg: rgba(46, 125, 50, 0.22);
@@ -45,6 +55,36 @@
   --status-yellow-bg: rgba(237, 108, 2, 0.22);
   --status-red: #ef5350;
   --status-red-bg: rgba(211, 47, 47, 0.24);
+}
+
+/* Olive & Brass — matched to the Army Aviation Flight Log emblem icon */
+[data-theme="olive-brass"] {
+  color-scheme: dark;
+
+  --bg-surface: #22281d;
+  --bg-card: #2d3527;
+  --bg-card-subtle: #252c20;
+  --border-subtle: #4a543e;
+  --text-primary: #f4f0e4;
+  --text-secondary: #b8c0a8;
+  --accent-primary: #d8bc7e;
+  --accent-on-primary: #1c2117;
+  --accent-container: #434d37;
+  --accent-on-container: #efe0b6;
+  --sim-badge-bg: #d6b777;
+  --sim-badge-text: #1c2117;
+  --modal-backdrop: rgba(14, 18, 12, 0.74);
+
+  --status-green: #7cd680;
+  --status-green-bg: rgba(76, 175, 80, 0.18);
+  --status-yellow: #f2be63;
+  --status-yellow-bg: rgba(216, 160, 56, 0.22);
+  --status-red: #f07167;
+  --status-red-bg: rgba(220, 76, 68, 0.24);
+}
+
+::selection {
+  background-color: color-mix(in srgb, var(--accent-primary) 30%, transparent);
 }
 
 html,
@@ -171,4 +211,42 @@ body {
 
 .pt-safe {
   padding-top: env(safe-area-inset-top);
+}
+
+/* Olive & Brass scoped surface finish — preserves Light and Dark completely untouched */
+[data-theme="olive-brass"] body {
+  background-color: var(--bg-surface);
+  background-image:
+    radial-gradient(circle at 12% 0%, rgba(86, 94, 71, 0.42), transparent 55%),
+    linear-gradient(to right, rgba(216, 188, 126, 0.035) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(216, 188, 126, 0.035) 1px, transparent 1px);
+  background-size: 100% 100%, 40px 40px, 40px 40px;
+  background-attachment: fixed;
+}
+
+[data-theme="olive-brass"] .card-surface {
+  box-shadow:
+    inset 0 1px 0 rgba(231, 205, 148, 0.08),
+    0 4px 14px rgba(10, 14, 9, 0.28);
+}
+
+[data-theme="olive-brass"] .input-field {
+  background-color: #232a1e;
+  border-color: #4e5841;
+}
+
+[data-theme="olive-brass"] .btn-primary {
+  background-image: linear-gradient(180deg, #e2c88d 0%, #c4a05a 100%);
+  border: 1px solid rgba(231, 205, 148, 0.45);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 246, 220, 0.35),
+    0 1px 3px rgba(10, 14, 9, 0.35);
+}
+
+[data-theme="olive-brass"] .btn-secondary {
+  border-color: #4e5841;
+}
+
+[data-theme="olive-brass"] .btn-secondary:hover:not(:disabled) {
+  border-color: #6e7859;
 }

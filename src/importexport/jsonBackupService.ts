@@ -139,7 +139,7 @@ function normalizeRuleType(raw: unknown): CurrencyRuleType {
 
 function normalizeThemeMode(raw: unknown): ThemeMode {
   const upper = asString(raw).toUpperCase();
-  if (upper === 'LIGHT' || upper === 'DARK') return upper;
+  if (upper === 'LIGHT' || upper === 'DARK' || upper === 'OLIVE_BRASS') return upper;
   return 'SYSTEM';
 }
 

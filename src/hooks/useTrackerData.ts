@@ -44,7 +44,8 @@ export function useAppSettings(): AppSettings {
     if (
       settings.themeMode === 'SYSTEM' ||
       settings.themeMode === 'LIGHT' ||
-      settings.themeMode === 'DARK'
+      settings.themeMode === 'DARK' ||
+      settings.themeMode === 'OLIVE_BRASS'
     ) {
       return settings;
     }
@@ -185,7 +186,7 @@ export function useAcademicsData(): {
 }
 
 /**
- * Applies Light / Dark / System theme to documentElement and keeps browser theme-color synced.
+ * Applies System / Light / Dark / Olive & Brass theme to documentElement and keeps browser theme-color synced.
  */
 export function useThemeEffect(themeMode: ThemeMode): void {
   useEffect(() => {
@@ -194,13 +195,23 @@ export function useThemeEffect(themeMode: ThemeMode): void {
     const media = window.matchMedia?.('(prefers-color-scheme: dark)');
 
     const apply = () => {
-      root.removeAttribute('data-theme');
       root.removeAttribute('data-nvg-scintillation');
+      const meta = document.querySelector('meta[name="theme-color"]');
+
+      if (themeMode === 'OLIVE_BRASS') {
+        root.classList.remove('dark');
+        root.setAttribute('data-theme', 'olive-brass');
+        if (meta) {
+          meta.setAttribute('content', '#22281D');
+        }
+        return;
+      }
+
+      root.removeAttribute('data-theme');
       const isDark =
         themeMode === 'DARK' || (themeMode === 'SYSTEM' && (media?.matches ?? false));
       root.classList.toggle('dark', isDark);
 
-      const meta = document.querySelector('meta[name="theme-color"]');
       if (meta) {
         meta.setAttribute('content', isDark ? '#121413' : '#2C3E2D');
       }

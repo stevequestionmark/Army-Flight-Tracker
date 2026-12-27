@@ -210,13 +210,15 @@ describe('Dexie Persistence, Seeding, Migrations, CSV & JSON Backup', () => {
   });
 
   it('supports PWA v2 JSON backup round trip, Android v1 migration, and preserves DB on failed restore', async () => {
-    // 1. Seed a flight and export PWA v2 backup
+    // 1. Seed a flight, set Olive & Brass theme, and export PWA v2 backup
     const verifyImport = await insertFlightsAndVerify([sampleFlight()], testDb);
     expect(verifyImport.committedCount).toBe(1);
     expect(verifyImport.committedTotalHours).toBe(2.0);
+    await testDb.appSettings.update(1, { themeMode: 'OLIVE_BRASS' });
 
     const backupV2 = await createJsonBackup(testDb);
     expect(backupV2.schemaVersion).toBe(2);
+    expect(backupV2.appSettings.themeMode).toBe('OLIVE_BRASS');
 
     // Wipe DB via resetDatabase
     await resetDatabase(testDb);
@@ -232,6 +234,8 @@ describe('Dexie Persistence, Seeding, Migrations, CSV & JSON Backup', () => {
         expect(resV2.verifiedFlightCount).toBe(1);
         expect(resV2.verifiedTotalHours).toBe(2.0);
       }
+      const restoredSettings = await testDb.appSettings.get(1);
+      expect(restoredSettings?.themeMode).toBe('OLIVE_BRASS');
     }
 
     // 2. Migrate an Android v1 JSON backup (dateEpochDay, iterationsJson, missing tabDescription)

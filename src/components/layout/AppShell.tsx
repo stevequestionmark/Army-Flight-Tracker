@@ -25,7 +25,7 @@ const NAV_ITEMS: ReadonlyArray<{ id: NavTab; label: string; icon: typeof LayoutD
 
 export function AppShell({ activeTab, onSelectTab, isOffline, children }: AppShellProps) {
   return (
-    <div className="min-h-dvh flex flex-col md:flex-row bg-[var(--bg-surface)] text-[var(--text-primary)]">
+    <div className="min-h-dvh flex flex-col md:flex-row text-[var(--text-primary)]">
       {/* Desktop Left Navigation Rail */}
       <aside
         aria-label="Primary navigation"

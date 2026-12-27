@@ -608,6 +608,7 @@ export function SettingsPage() {
             <option value="SYSTEM">System default</option>
             <option value="LIGHT">Light</option>
             <option value="DARK">Dark</option>
+            <option value="OLIVE_BRASS">Olive &amp; Brass</option>
           </select>
         </div>
 

@@ -31,7 +31,7 @@ A free, private, offline-ready flight log and currency tracker built for Army av
 - **OAATS:** Includes all 12 Army Fiscal Year months (October–September) preloaded with 40 default classes, editable month-by-month, with Excel and PDF checklist import.
 
 ### Settings & Tools
-- Configure your birth month, default aircraft, duty position, home airport, default mission symbol, and appearance (**System default**, **Light**, or **Dark**).
+- Configure your birth month, default aircraft, duty position, home airport, default mission symbol, and appearance (**System default**, **Light**, **Dark**, or **Olive & Brass**).
 - Customize hour minimums, Night tracking period (`Annual` or `Semiannual`), warning thresholds, custom currencies, and custom iteration counters.
 - **Share App:** Open a built-in QR code and copyable link to share the app with other aviators—even while offline.
 

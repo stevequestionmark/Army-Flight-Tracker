@@ -481,7 +481,10 @@ export function FlightLogPage() {
                         className="rounded px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wide"
                         style={
                           rec.recordType === 'SIMULATOR'
-                            ? { backgroundColor: '#D4AF37', color: '#1B281C' }
+                            ? {
+                                backgroundColor: 'var(--sim-badge-bg)',
+                                color: 'var(--sim-badge-text)',
+                              }
                             : {
                                 backgroundColor: 'var(--accent-container)',
                                 color: 'var(--accent-on-container)',

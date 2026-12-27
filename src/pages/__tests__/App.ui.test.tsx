@@ -11,6 +11,7 @@ describe('Army Aviation Flight Tracker PWA UI Flows', () => {
   beforeEach(async () => {
     await resetDatabase(db);
     document.documentElement.classList.remove('dark');
+    document.documentElement.removeAttribute('data-theme');
   });
 
   it('navigates all 4 destinations, logs a flight, updates Dashboard, checks Academics, and switches theme', async () => {
@@ -91,15 +92,29 @@ describe('Army Aviation Flight Tracker PWA UI Flows', () => {
     expect(screen.getByText('OCTOBER')).toBeInTheDocument();
     expect(screen.getByText('SEPTEMBER')).toBeInTheDocument();
 
-    // 5. Navigate to Settings and switch Theme to Dark
+    // 5. Navigate to Settings and switch Theme across Dark, Olive & Brass, and Light
     await user.click(screen.getAllByRole('button', { name: 'Settings' })[0]);
     await waitFor(() => {
       expect(screen.getByRole('heading', { name: 'Settings' })).toBeInTheDocument();
     });
 
-    await user.selectOptions(screen.getByLabelText('Theme'), 'DARK');
+    const themeSelect = screen.getByLabelText('Theme');
+    await user.selectOptions(themeSelect, 'DARK');
     await waitFor(() => {
       expect(document.documentElement.classList.contains('dark')).toBe(true);
+      expect(document.documentElement.getAttribute('data-theme')).toBeNull();
+    });
+
+    await user.selectOptions(themeSelect, 'OLIVE_BRASS');
+    await waitFor(() => {
+      expect(document.documentElement.getAttribute('data-theme')).toBe('olive-brass');
+      expect(document.documentElement.classList.contains('dark')).toBe(false);
+    });
+
+    await user.selectOptions(themeSelect, 'LIGHT');
+    await waitFor(() => {
+      expect(document.documentElement.getAttribute('data-theme')).toBeNull();
+      expect(document.documentElement.classList.contains('dark')).toBe(false);
     });
   });
 
