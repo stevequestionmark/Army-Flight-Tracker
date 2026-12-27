@@ -34,9 +34,9 @@ export function AppShell({ activeTab, onSelectTab, isOffline, children }: AppShe
         <div className="px-4 py-5 border-b border-[var(--border-subtle)]">
           <div className="flex items-center gap-2.5">
             <img
-              src="./icons/favicon.svg"
+              src="./icons/icon-192.png"
               alt=""
-              className="h-9 w-9 rounded-lg shrink-0"
+              className="h-9 w-9 rounded-lg object-cover shrink-0"
             />
             <div className="min-w-0">
               <div className="text-sm font-extrabold tracking-tight leading-tight text-[var(--text-primary)] truncate">
