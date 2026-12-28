@@ -5,6 +5,7 @@ import * as XLSX from 'xlsx';
 import { App } from '../../App';
 import { db } from '../../db/database';
 import { resetDatabase } from '../../db/seed';
+import { addDays, formatShortMilitaryDate, todayIsoDate } from '../../domain/services/dateUtils';
 import { createJsonBackup } from '../../importexport/jsonBackupService';
 
 describe('Army Aviation Flight Tracker PWA UI Flows', () => {
@@ -74,15 +75,23 @@ describe('Army Aviation Flight Tracker PWA UI Flows', () => {
     await waitFor(() => {
       expect(screen.getByText('2.5 / 48.0 hrs')).toBeInTheDocument();
     });
+    expect(screen.queryByText(/Active Semiannual:/i)).not.toBeInTheDocument();
     expect(screen.getByText('Flight: 2.5 + Sim: 0.0')).toBeInTheDocument();
     expect(screen.getByText('H/Wx Hours')).toBeInTheDocument();
-    expect(screen.getByText('H: 0.0 | Wx: 0.0')).toBeInTheDocument();
+    expect(screen.queryByText(/H:\s*0\.0\s*\|\s*Wx:\s*0\.0/)).not.toBeInTheDocument();
     expect(screen.getByText('1.0 / 9.0 hrs')).toBeInTheDocument();
     expect(screen.getByText('Night Hours')).toBeInTheDocument();
     expect(screen.getByText('Total Simulator Time')).toBeInTheDocument();
     expect(screen.queryByText('Night Hours (Annual)')).not.toBeInTheDocument();
     expect(screen.queryByText('Total Simulator Time (Annual)')).not.toBeInTheDocument();
     expect(screen.getByText('UH-60M/V')).toBeInTheDocument();
+
+    // Verify currency cards replace lookback rules with calculated expiration date ("Expires: DD MMM", no year)
+    const expectedShortExp = formatShortMilitaryDate(addDays(todayIsoDate(), 60));
+    const currenciesSection = screen.getByRole('region', { name: 'Flight Currencies' });
+    expect(within(currenciesSection).getAllByText(new RegExp(`Expires: ${expectedShortExp}$`))).toHaveLength(2);
+    expect(within(currenciesSection).queryByText(/lookback/i)).not.toBeInTheDocument();
+    expect(within(currenciesSection).queryByText(/in \d+d/i)).not.toBeInTheDocument();
 
     // 4. Navigate to Academics and verify all 4 tabs + CBAT-O collapsible checklist
     await user.click(screen.getAllByRole('button', { name: 'Academics' })[0]);
@@ -161,12 +170,14 @@ describe('Army Aviation Flight Tracker PWA UI Flows', () => {
       expect(screen.getByText(/20-77777/)).toBeInTheDocument();
     });
 
-    // Return to Dashboard and verify Duty / Mission tab stayed selected & shows PI hours
+    // Return to Dashboard and verify Duty / Mission tab stayed selected & shows two-letter PI code (no full title)
     await user.click(screen.getAllByRole('button', { name: 'Dashboard' })[0]);
     await waitFor(() => {
       expect(screen.getByRole('tab', { name: 'Duty / Mission' })).toHaveAttribute('aria-selected', 'true');
     });
-    expect(screen.getByText('PI - Pilot')).toBeInTheDocument();
+    const summarySection = screen.getByRole('region', { name: 'Flight Hours Summary' });
+    expect(within(summarySection).getByText('PI')).toBeInTheDocument();
+    expect(within(summarySection).queryByText('PI - Pilot')).not.toBeInTheDocument();
 
     // Go back to Flight Log, edit the record, update Day hours to 3.0, and verify total auto-recalculates on save
     await user.click(screen.getAllByRole('button', { name: 'Flight Log' })[0]);
@@ -590,5 +601,60 @@ describe('Army Aviation Flight Tracker PWA UI Flows', () => {
       expect(screen.getByText('NOT CONFIGURED')).toBeInTheDocument();
     });
     expect(screen.getByText(/No semiannual requirements are configured for MV-75/i)).toBeInTheDocument();
+  });
+
+  it('tracks CP flight time only in total time and excludes it from Dashboard minimums and currencies', async () => {
+    const user = userEvent.setup();
+    await db.flightEntries.add({
+      date: todayIsoDate(),
+      recordType: 'AIRCRAFT',
+      aircraftType: 'UH-60M',
+      customSimulatorName: '',
+      tailNumber: '20-55555',
+      dutyPosition: 'CP',
+      missionSymbol: 'T',
+      totalTenths: 30,
+      dayTenths: 10,
+      nightTenths: 10,
+      nvgTenths: 10,
+      wxTenths: 0,
+      hoodTenths: 0,
+      nvsTenths: 0,
+      seatPosition: 'NONE',
+      isExtension: false,
+      iterations: { Hoist: 2 },
+      departure: '',
+      destination: '',
+      remarks: 'Co-pilot flight',
+    });
+
+    render(<App />);
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: 'Dashboard' })).toBeInTheDocument();
+    });
+
+    // Minimums stay at 0.0 hrs (CP excluded)
+    const semiSection = screen.getByRole('region', { name: 'Semiannual Requirements' });
+    expect(within(semiSection).getByText('0.0 / 48.0 hrs')).toBeInTheDocument();
+    expect(within(semiSection).getByText('0.0 / 9.0 hrs')).toBeInTheDocument();
+
+    const annualSection = screen.getByRole('region', { name: 'Annual Requirements' });
+    expect(within(annualSection).getByText('0.0 / 2.0 hrs')).toBeInTheDocument();
+
+    // All currencies remain EXPIRED with no qualifying activity (CP excluded)
+    const currenciesSection = screen.getByRole('region', { name: 'Flight Currencies' });
+    expect(within(currenciesSection).getAllByText('EXPIRED')).toHaveLength(3);
+    expect(within(currenciesSection).getAllByText('No qualifying activity')).toHaveLength(3);
+
+    // Total Time and Duty / Mission DO include CP (showing two-letter "CP" identifier)
+    const summarySection = screen.getByRole('region', { name: 'Flight Hours Summary' });
+    expect(within(summarySection).getAllByText('3.0 hrs').length).toBeGreaterThanOrEqual(2);
+
+    await user.click(screen.getByRole('tab', { name: 'Duty / Mission' }));
+    await waitFor(() => {
+      expect(within(summarySection).getByText('CP')).toBeInTheDocument();
+    });
+    expect(within(summarySection).queryByText('CP - Co-Pilot')).not.toBeInTheDocument();
+    expect(within(summarySection).getAllByText('3.0 hrs').length).toBeGreaterThanOrEqual(2);
   });
 });

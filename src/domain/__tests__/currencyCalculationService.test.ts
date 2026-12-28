@@ -202,4 +202,41 @@ describe('CurrencyCalculationService (Aligned Inclusive Day-L Boundaries & Integ
     expect(res.status).toBe('CURRENT');
     expect(res.daysRemaining).toBe(40);
   });
+
+  it('unconditionally excludes CP duty records from all currency types and custom currencies', () => {
+    const cpFlight = makeFlight({
+      id: 1,
+      date: addDays(refDate, -2),
+      dutyPosition: 'CP',
+      totalTenths: 20,
+      nvgTenths: 20,
+      iterations: { Hoist: 3 },
+    });
+
+    const overallEval = evaluateCurrency(overallDef, [cpFlight], refDate);
+    expect(overallEval.status).toBe('EXPIRED');
+    expect(overallEval.lastQualifyingDate).toBeNull();
+
+    const nvgEval = evaluateCurrency(nvgDef, [cpFlight], refDate);
+    expect(nvgEval.status).toBe('EXPIRED');
+    expect(nvgEval.lastQualifyingDate).toBeNull();
+    expect(nvgEval.qualifyingProgress).toBe(0);
+
+    const hoistEval = evaluateCurrency(hoistDef, [cpFlight], refDate);
+    expect(hoistEval.status).toBe('EXPIRED');
+    expect(hoistEval.lastQualifyingDate).toBeNull();
+    expect(hoistEval.qualifyingProgress).toBe(0);
+
+    // Even a custom currency explicitly targeting CP never credits CP time
+    const customCpCurrency: CurrencyDefinition = {
+      ...overallDef,
+      id: 100,
+      name: 'Legacy CP Currency',
+      targetDuty: 'CP',
+      isSystemDefault: false,
+    };
+    const customEval = evaluateCurrency(customCpCurrency, [cpFlight], refDate);
+    expect(customEval.status).toBe('EXPIRED');
+    expect(customEval.lastQualifyingDate).toBeNull();
+  });
 });

@@ -73,6 +73,15 @@ export function formatMilitaryDate(iso: string | null | undefined): string {
   return `${pad2(day)} ${MONTH_ABBRS[month - 1]} ${pad4(year)}`;
 }
 
+/**
+ * Formats ISO YYYY-MM-DD as "25 OCT" (day and month, excluding year) without timezone conversion.
+ */
+export function formatShortMilitaryDate(iso: string | null | undefined): string {
+  if (!iso || !isValidIsoDate(iso)) return '';
+  const { month, day } = parseIsoParts(iso);
+  return `${pad2(day)} ${MONTH_ABBRS[month - 1]}`;
+}
+
 export function getMonthShortName(month: number): string {
   return MONTH_ABBRS[(month - 1 + 12) % 12];
 }

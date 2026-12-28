@@ -224,10 +224,120 @@ describe('FlightHourCalculator', () => {
 
     const dm = calculateDutyMissionTotals(records);
     expect(dm.dutyTotals.find((d) => d.code === 'PC')?.hours).toBe(8.0);
+    expect(dm.dutyTotals.find((d) => d.code === 'PC')?.label).toBe('PC');
     expect(dm.dutyTotals.find((d) => d.code === 'PI')?.hours).toBe(4.5);
+    expect(dm.dutyTotals.find((d) => d.code === 'PI')?.label).toBe('PI');
     expect(dm.dutyTotals.find((d) => d.code === 'CP')).toBeUndefined();
     expect(dm.missionTotals.find((m) => m.code === 'T')?.hours).toBe(9.5);
     expect(dm.missionTotals.find((m) => m.code === 'C')?.hours).toBe(3.0);
+  });
+
+  it('excludes CP duty records from all semiannual, annual, and AH-64 simulator minimums while retaining them in total time', () => {
+    const records = [
+      makeFlight({
+        id: 1,
+        date: '2026-06-01',
+        aircraftType: 'UH-60M',
+        dutyPosition: 'PI',
+        totalTenths: 100,
+        dayTenths: 60,
+        nightTenths: 10,
+        nvgTenths: 20,
+        hoodTenths: 10,
+      }),
+      makeFlight({
+        id: 2,
+        date: '2026-06-05',
+        aircraftType: 'UH-60M',
+        dutyPosition: 'CP',
+        totalTenths: 200,
+        dayTenths: 100,
+        nightTenths: 30,
+        nvgTenths: 40,
+        wxTenths: 20,
+        hoodTenths: 10,
+      }),
+      makeFlight({
+        id: 3,
+        date: '2026-06-10',
+        recordType: 'SIMULATOR',
+        aircraftType: '2B60M',
+        dutyPosition: 'CP',
+        totalTenths: 50,
+        dayTenths: 50,
+      }),
+    ];
+
+    const settings = createDefaultRequirementSettings();
+    const semi = calculateSemiannualProgress(records, period1, settings, 'UH-60M');
+    expect(semi.aircraftHours).toBe(10.0);
+    expect(semi.eligibleSimHours).toBe(0.0);
+    expect(semi.simCreditHours).toBe(0.0);
+    expect(semi.totalCreditedHours).toBe(10.0);
+    expect(semi.nvgHours).toBe(2.0);
+    expect(semi.wxHours).toBe(0.0);
+    expect(semi.hoodHours).toBe(1.0);
+    expect(semi.hWxHours).toBe(1.0);
+
+    const annual = calculateAnnualProgress(records, annualCycle, settings, 'UH-60M');
+    expect(annual?.annualNightHours).toBe(1.0);
+    expect(annual?.annualSimHours).toBe(0.0);
+
+    // AH-64 seat flight and semiannual simulator minimums also exclude CP
+    const ah64Records = [
+      makeFlight({
+        id: 10,
+        date: '2026-06-01',
+        aircraftType: 'AH-64E',
+        dutyPosition: 'CP',
+        seatPosition: 'FRONT_SEAT',
+        totalTenths: 150,
+        dayTenths: 150,
+      }),
+      makeFlight({
+        id: 11,
+        date: '2026-06-02',
+        recordType: 'SIMULATOR',
+        aircraftType: '2B64E',
+        dutyPosition: 'CP',
+        seatPosition: 'BACK_SEAT',
+        totalTenths: 50,
+        dayTenths: 50,
+      }),
+    ];
+    const ah64Settings = {
+      ...settings,
+      semiannualTotalHours: 70.0,
+      annualSimHours: null,
+      semiannualSimHours: 15.0,
+      ah64FrontSeatHours: 15.0,
+      ah64BackSeatHours: 15.0,
+      ah64FrontSeatSimHours: 4.5,
+      ah64BackSeatSimHours: 4.5,
+    };
+    const ah64Semi = calculateSemiannualProgress(ah64Records, period1, ah64Settings, 'AH-64E');
+    expect(ah64Semi.aircraftHours).toBe(0.0);
+    expect(ah64Semi.frontSeatFlightHours).toBe(0.0);
+    expect(ah64Semi.simCreditHours).toBe(0.0);
+
+    const ah64Sim = calculateAH64SemiannualSimProgress(ah64Records, period1, ah64Settings, 'AH-64E');
+    expect(ah64Sim?.totalSimHours).toBe(0.0);
+    expect(ah64Sim?.backSeatSimHours).toBe(0.0);
+
+    // CP flights ARE still counted in All-Time and Duty / Mission total time
+    const totals = calculateGrandTotals(records, 'UH-60M');
+    expect(totals.totalHours).toBe(35.0);
+    expect(totals.aircraftHours).toBe(30.0);
+    expect(totals.simulatorHours).toBe(5.0);
+    expect(totals.seriesAircraftHours).toBe(30.0);
+    expect(totals.nvgHours).toBe(6.0);
+
+    const dmWithCp = calculateDutyMissionTotals(records);
+    expect(dmWithCp.dutyTotals.find((d) => d.code === 'CP')).toEqual({
+      code: 'CP',
+      label: 'CP',
+      hours: 25.0,
+    });
   });
 
   it('treats null AH-64 semiannualSimHours as unconfigured (0) rather than reverting to 15.0', () => {

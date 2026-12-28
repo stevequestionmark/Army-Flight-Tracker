@@ -43,8 +43,9 @@ function matchesTargetFilters(definition: CurrencyDefinition, record: FlightReco
  * Evaluates a currency definition against all flight records using consistent,
  * inclusive day-L boundary semantics across all three currency types:
  * - Simulator records are ALWAYS excluded.
+ * - Co-Pilot (CP) duty records are ALWAYS excluded.
  * - Future-dated flights (date > referenceDate) are ALWAYS excluded.
- * - Extension aircraft flights ARE eligible.
+ * - Extension aircraft flights ARE eligible (unless logged as CP).
  * - A qualifying activity on date D remains inside an L-day lookback window
  *   through D + L inclusive (day L: daysRemaining = 0, WARNING).
  * - On day L + 1 (daysRemaining < 0), it drops out of the window (EXPIRED).
@@ -56,7 +57,7 @@ export function evaluateCurrency(
   referenceDate: string = todayIsoDate()
 ): CurrencyEvaluation {
   const aircraftRecords = records
-    .filter((r) => r.recordType === 'AIRCRAFT' && r.date <= referenceDate)
+    .filter((r) => r.recordType === 'AIRCRAFT' && r.dutyPosition !== 'CP' && r.date <= referenceDate)
     .filter((r) => matchesTargetFilters(definition, r))
     .sort((a, b) => b.date.localeCompare(a.date));
 

@@ -349,7 +349,7 @@ export function CurrencyModal({
             className="input-field"
           >
             <option value="">All Duties</option>
-            {DUTY_POSITIONS.map((d) => (
+            {DUTY_POSITIONS.filter((d) => d.code !== 'CP' || targetDuty === 'CP').map((d) => (
               <option key={d.code} value={d.code}>
                 {d.code} — {d.title}
               </option>

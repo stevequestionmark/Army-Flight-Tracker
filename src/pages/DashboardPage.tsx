@@ -4,7 +4,7 @@ import {
   getMissionDisplayName,
 } from '../domain/models/aviation';
 import type { CurrencyEvaluation } from '../domain/models/currency';
-import { formatMilitaryDate } from '../domain/services/dateUtils';
+import { formatMilitaryDate, formatShortMilitaryDate } from '../domain/services/dateUtils';
 import { useDashboardData } from '../hooks/useTrackerData';
 import { updateAppSettings } from '../repositories/settingsRepository';
 import { StatusBadge } from '../components/common/StatusBadge';
@@ -41,26 +41,23 @@ function RequirementRow({ label, current, required, isMet, subLabel }: Requireme
 }
 
 function CurrencyCard({ evaluation }: { evaluation: CurrencyEvaluation }) {
-  const { definition, status, lastQualifyingDate, daysRemaining, daysElapsed, qualifyingProgress } =
+  const { definition, status, lastQualifyingDate, expirationDate, daysRemaining, daysElapsed } =
     evaluation;
 
   const lastDateStr = lastQualifyingDate ? formatMilitaryDate(lastQualifyingDate) : 'None recorded';
+  const shortExpirationStr = expirationDate ? formatShortMilitaryDate(expirationDate) : null;
 
-  const progressText =
-    definition.ruleType === 'HOUR_BASED'
-      ? `${formatHours(qualifyingProgress)} / ${formatHours(definition.minimumHours)} hrs in ${definition.lookbackDays}d`
-      : definition.ruleType === 'ITERATION_BASED'
-        ? `${qualifyingProgress} / ${definition.minimumIterations} iter in ${definition.lookbackDays}d`
-        : `${definition.lookbackDays}-day lookback`;
+  const dayRemainingLabel = `${daysRemaining} ${daysRemaining === 1 ? 'day' : 'days'} remaining`;
+  const dayElapsedLabel = `${daysElapsed} ${daysElapsed === 1 ? 'day' : 'days'} since last activity`;
 
   const statusDetail =
     status === 'CURRENT'
-      ? `${daysRemaining} days remaining · ${progressText}`
+      ? `${dayRemainingLabel}${shortExpirationStr ? ` · Expires: ${shortExpirationStr}` : ''}`
       : status === 'WARNING'
-        ? `${daysRemaining} ${daysRemaining === 1 ? 'day' : 'days'} remaining (Due soon) · ${progressText}`
+        ? `${dayRemainingLabel} (Due soon)${shortExpirationStr ? ` · Expires: ${shortExpirationStr}` : ''}`
         : lastQualifyingDate
-          ? `${daysElapsed} days since last activity · ${progressText}`
-          : `No qualifying activity · ${progressText}`;
+          ? `${dayElapsedLabel}${shortExpirationStr ? ` · Expired: ${shortExpirationStr}` : ''}`
+          : 'No qualifying activity';
 
   return (
     <div className="card-surface p-3.5 flex items-center justify-between gap-3">
@@ -130,12 +127,7 @@ export function DashboardPage() {
   return (
     <div className="p-4 space-y-4">
       <header className="flex items-center justify-between">
-        <div>
-          <h1 className="text-xl font-extrabold tracking-tight">Dashboard</h1>
-          <p className="text-xs text-[var(--text-secondary)]">
-            {appSettings.defaultAircraft} · Active Semiannual: {semiStart} – {semiEnd}
-          </p>
-        </div>
+        <h1 className="text-xl font-extrabold tracking-tight">Dashboard</h1>
       </header>
 
       {/* Semiannual Requirements Card */}
@@ -208,7 +200,6 @@ export function DashboardPage() {
                 current={semiannualProgress.hWxHours}
                 required={semiannualProgress.requiredHWxHours}
                 isMet={semiannualProgress.isHWxMet}
-                subLabel={`H: ${formatHours(semiannualProgress.hoodHours)} | Wx: ${formatHours(semiannualProgress.wxHours)}`}
               />
             )}
 
@@ -422,7 +413,7 @@ export function DashboardPage() {
                       Duty Positions
                     </h3>
                     {dutyMissionTotals.dutyTotals.map((item) => (
-                      <SummaryRow key={item.code} label={item.label} hours={item.hours} />
+                      <SummaryRow key={item.code} label={item.code} hours={item.hours} />
                     ))}
                   </div>
                 )}

@@ -194,7 +194,7 @@ export function calculateDutyMissionTotals(records: readonly FlightRecord[]): Du
 
   const dutyTotals = DUTY_POSITIONS.filter((d) => (dutyTenthsMap.get(d.code) ?? 0) > 0).map((d) => ({
     code: d.code,
-    label: `${d.code} - ${d.title}`,
+    label: d.code,
     hours: tenthsToHours(dutyTenthsMap.get(d.code) ?? 0),
   }));
 
@@ -211,7 +211,7 @@ export function calculateDutyMissionTotals(records: readonly FlightRecord[]): Du
 
 /**
  * Calculates semiannual requirement progress using integer tenths throughout.
- * - Excludes extension-tagged records.
+ * - Excludes extension-tagged records and Co-Pilot (CP) duty records.
  * - Credits simulator hours flown in the active semiannual period up to 12.0h toward total hours only.
  * - Conditions (Night, NVG, Wx, Hood, H/Wx) and AH-64 seat flight minimums use AIRCRAFT records only.
  * - Overall completion requires EVERY applicable semiannual requirement to be met.
@@ -234,7 +234,7 @@ export function calculateSemiannualProgress(
   const isAH64 = isAH64Aircraft(defaultAircraft);
 
   for (const rec of records) {
-    if (rec.isExtension || !periodContains(period, rec.date)) continue;
+    if (rec.isExtension || rec.dutyPosition === 'CP' || !periodContains(period, rec.date)) continue;
 
     if (rec.recordType === 'AIRCRAFT') {
       aircraftTenths += rec.totalTenths;
@@ -353,7 +353,7 @@ export function calculateAnnualProgress(
   let annualSimTenths = 0;
 
   for (const rec of records) {
-    if (rec.isExtension || !periodContains(activeAnnualCycle, rec.date)) continue;
+    if (rec.isExtension || rec.dutyPosition === 'CP' || !periodContains(activeAnnualCycle, rec.date)) continue;
     if (rec.recordType === 'AIRCRAFT') {
       annualNightTenths += rec.nightTenths;
     } else {
@@ -408,7 +408,7 @@ export function calculateAH64SemiannualSimProgress(
   let backSimTenths = 0;
 
   for (const rec of records) {
-    if (rec.isExtension || rec.recordType !== 'SIMULATOR') continue;
+    if (rec.isExtension || rec.dutyPosition === 'CP' || rec.recordType !== 'SIMULATOR') continue;
     if (!periodContains(activeSemiannualPeriod, rec.date)) continue;
 
     totalSimTenths += rec.totalTenths;
