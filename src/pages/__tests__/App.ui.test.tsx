@@ -26,12 +26,13 @@ describe('Army Aviation Flight Tracker PWA UI Flows', () => {
     expect(screen.getByText('Flight Currencies')).toBeInTheDocument();
     expect(screen.getByText('Flight Hours Summary')).toBeInTheDocument();
 
-    // 2. Verify Flight Log uses custom Black Hawk silhouette icon (currentColor) and navigate to Flight Log
+    // 2. Verify Flight Log uses custom Black Hawk outline icon (currentColor) and navigate to Flight Log
     const flightLogNavButtons = screen.getAllByRole('button', { name: 'Flight Log' });
     const blackHawkIcons = screen.getAllByTestId('black-hawk-icon');
     expect(blackHawkIcons.length).toBe(flightLogNavButtons.length);
     for (const icon of blackHawkIcons) {
-      expect(icon.getAttribute('fill')).toBe('currentColor');
+      expect(icon.getAttribute('fill')).toBe('none');
+      expect(icon.getAttribute('stroke')).toBe('currentColor');
     }
 
     await user.click(flightLogNavButtons[0]);

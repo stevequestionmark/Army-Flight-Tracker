@@ -67,8 +67,8 @@
   --bg-card: #2d3527;
   --bg-card-subtle: #252c20;
   --border-subtle: #4a543e;
-  --bronze-outline: #927147;
-  --card-border: var(--bronze-outline);
+  --gold-outline: #c5a44e;
+  --card-border: var(--gold-outline);
   --text-primary: #f4f0e4;
   --text-secondary: #b8c0a8;
   --accent-primary: #d8bc7e;
@@ -245,7 +245,7 @@ body {
 [data-theme="olive-brass"] .card-surface {
   border-color: var(--card-border);
   box-shadow:
-    inset 0 1px 0 rgba(188, 152, 102, 0.14),
+    inset 0 1px 0 rgba(216, 188, 126, 0.16),
     0 4px 14px rgba(10, 14, 9, 0.3);
 }
 
