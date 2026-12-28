@@ -16,7 +16,7 @@ export function SwUpdateBanner() {
   return (
     <div
       role="status"
-      className="fixed top-3 left-1/2 -translate-x-1/2 z-40 w-[calc(100%-1.5rem)] max-w-md rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] px-3.5 py-2.5 shadow-xl flex items-center justify-between gap-3"
+      className="fixed top-3 left-1/2 -translate-x-1/2 z-40 w-[calc(100%-1.5rem)] max-w-md rounded-xl border border-[var(--card-border)] bg-[var(--bg-card)] px-3.5 py-2.5 shadow-xl flex items-center justify-between gap-3"
     >
       <div className="text-xs text-[var(--text-primary)]">
         <span className="font-bold">Update available.</span> Refresh when convenient to load the latest version.

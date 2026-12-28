@@ -1,4 +1,20 @@
 /**
+ * Centralized application identity and build metadata.
+ * APP_VERSION is injected at build/test time from package.json via vite.config.ts.
+ */
+export const APP_NAME = 'Army Aviation Flight Tracker';
+
+export const APP_VERSION: string =
+  typeof __APP_VERSION__ === 'string' && __APP_VERSION__.trim().length > 0
+    ? __APP_VERSION__.trim()
+    : '0.0.0';
+
+export const APP_BUILD_DATE: string | null =
+  typeof __APP_BUILD_DATE__ === 'string' && __APP_BUILD_DATE__.trim().length > 0
+    ? __APP_BUILD_DATE__.trim()
+    : null;
+
+/**
  * Single centralized production URL configuration for the Share App QR code and copy action.
  * Override at build time via VITE_PRODUCTION_APP_URL if deploying to a different host.
  */

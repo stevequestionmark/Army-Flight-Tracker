@@ -118,6 +118,7 @@ export function ShareAppSection({ productionUrl = PRODUCTION_APP_URL }: ShareApp
         title="Share App"
         onClose={handleClose}
         maxWidthClass="max-w-sm"
+        placement="center"
         footer={
           <div className="flex justify-end">
             <button type="button" onClick={handleClose} className="btn-secondary">
@@ -154,7 +155,7 @@ export function ShareAppSection({ productionUrl = PRODUCTION_APP_URL }: ShareApp
                   role="img"
                   aria-label={`QR code for ${resolved.url}`}
                   data-testid="share-app-qr"
-                  className="rounded-2xl bg-white p-3 shadow-sm border border-[var(--border-subtle)] inline-block"
+                  className="rounded-2xl bg-white p-2.5 sm:p-3 shadow-sm border border-[var(--border-subtle)] inline-block max-w-full [&>svg]:block [&>svg]:max-w-full [&>svg]:h-auto"
                   dangerouslySetInnerHTML={{ __html: qrSvg }}
                 />
               ) : (

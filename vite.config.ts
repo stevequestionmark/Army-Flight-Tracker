@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
@@ -5,8 +7,18 @@ import { VitePWA } from 'vite-plugin-pwa';
 
 const basePath = process.env.VITE_BASE_PATH || './';
 
+const packageJson = JSON.parse(
+  fs.readFileSync(path.resolve(__dirname, 'package.json'), 'utf8')
+) as { version?: string };
+const appVersion = typeof packageJson.version === 'string' ? packageJson.version : '0.0.0';
+const appBuildDate = new Date().toISOString().slice(0, 10);
+
 export default defineConfig({
   base: basePath,
+  define: {
+    __APP_VERSION__: JSON.stringify(appVersion),
+    __APP_BUILD_DATE__: JSON.stringify(appBuildDate),
+  },
   build: {
     rollupOptions: {
       output: {

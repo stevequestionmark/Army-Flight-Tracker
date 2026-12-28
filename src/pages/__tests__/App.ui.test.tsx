@@ -26,8 +26,15 @@ describe('Army Aviation Flight Tracker PWA UI Flows', () => {
     expect(screen.getByText('Flight Currencies')).toBeInTheDocument();
     expect(screen.getByText('Flight Hours Summary')).toBeInTheDocument();
 
-    // 2. Navigate to Flight Log and log a new 2.5h flight
-    await user.click(screen.getAllByRole('button', { name: 'Flight Log' })[0]);
+    // 2. Verify Flight Log uses custom Black Hawk silhouette icon (currentColor) and navigate to Flight Log
+    const flightLogNavButtons = screen.getAllByRole('button', { name: 'Flight Log' });
+    const blackHawkIcons = screen.getAllByTestId('black-hawk-icon');
+    expect(blackHawkIcons.length).toBe(flightLogNavButtons.length);
+    for (const icon of blackHawkIcons) {
+      expect(icon.getAttribute('fill')).toBe('currentColor');
+    }
+
+    await user.click(flightLogNavButtons[0]);
     await waitFor(() => {
       expect(screen.getByRole('heading', { name: 'Flight Log' })).toBeInTheDocument();
     });
@@ -552,6 +559,17 @@ describe('Army Aviation Flight Tracker PWA UI Flows', () => {
     // Switch default aircraft to MV-75 and apply airframe defaults -> graceful unconfigured Dashboard card
     await user.selectOptions(defaultAcftSelect, 'MV-75');
     await user.click(screen.getByRole('button', { name: 'Apply Airframe Defaults' }));
+
+    // Verify Share App section remains positioned before About, and About shows version + README viewer
+    const shareSection = screen.getByRole('region', { name: 'Share App' });
+    const aboutSection = screen.getByRole('region', { name: 'About' });
+    expect(shareSection.compareDocumentPosition(aboutSection) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByTestId('app-version')).toHaveTextContent(/^v\d+\.\d+\.\d+/);
+
+    await user.click(screen.getByRole('button', { name: /Read App README/i }));
+    expect(await screen.findByTestId('app-readme-content')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Close' }));
+    expect(screen.queryByRole('dialog', { name: 'App README' })).not.toBeInTheDocument();
 
     // Verify Share App QR code is hidden until clicking the compact Share App button
     expect(screen.queryByTestId('share-app-qr')).not.toBeInTheDocument();

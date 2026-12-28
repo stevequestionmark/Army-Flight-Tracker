@@ -14,6 +14,7 @@
   --bg-card: #ffffff;
   --bg-card-subtle: #eff3ef;
   --border-subtle: #d6dfd7;
+  --card-border: var(--border-subtle);
   --text-primary: #172118;
   --text-secondary: #4c5c4e;
   --accent-primary: #2c3e2d;
@@ -39,6 +40,7 @@
   --bg-card: #1e2220;
   --bg-card-subtle: #252b27;
   --border-subtle: #313a34;
+  --card-border: var(--border-subtle);
   --text-primary: #f1f4f1;
   --text-secondary: #a4b1a6;
   --accent-primary: #d4af37;
@@ -65,6 +67,8 @@
   --bg-card: #2d3527;
   --bg-card-subtle: #252c20;
   --border-subtle: #4a543e;
+  --bronze-outline: #927147;
+  --card-border: var(--bronze-outline);
   --text-primary: #f4f0e4;
   --text-secondary: #b8c0a8;
   --accent-primary: #d8bc7e;
@@ -119,7 +123,7 @@ body {
 
 .card-surface {
   background-color: var(--bg-card);
-  border: 1px solid var(--border-subtle);
+  border: 1px solid var(--card-border);
   border-radius: 1rem;
 }
 
@@ -213,6 +217,20 @@ body {
   padding-top: env(safe-area-inset-top);
 }
 
+/* Safe-area-aware modal overlays */
+.modal-overlay-center {
+  padding-top: max(1rem, env(safe-area-inset-top));
+  padding-bottom: max(1rem, env(safe-area-inset-bottom));
+  padding-left: max(0.75rem, env(safe-area-inset-left));
+  padding-right: max(0.75rem, env(safe-area-inset-right));
+}
+
+.modal-overlay-sheet {
+  padding-top: max(1rem, env(safe-area-inset-top));
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
+}
+
 /* Olive & Brass scoped surface finish — preserves Light and Dark completely untouched */
 [data-theme="olive-brass"] body {
   background-color: var(--bg-surface);
@@ -225,9 +243,10 @@ body {
 }
 
 [data-theme="olive-brass"] .card-surface {
+  border-color: var(--card-border);
   box-shadow:
-    inset 0 1px 0 rgba(231, 205, 148, 0.08),
-    0 4px 14px rgba(10, 14, 9, 0.28);
+    inset 0 1px 0 rgba(188, 152, 102, 0.14),
+    0 4px 14px rgba(10, 14, 9, 0.3);
 }
 
 [data-theme="olive-brass"] .input-field {

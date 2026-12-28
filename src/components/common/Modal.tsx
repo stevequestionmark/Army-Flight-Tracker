@@ -1,4 +1,5 @@
 import { useEffect, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 
 interface ModalProps {
@@ -8,7 +9,15 @@ interface ModalProps {
   children: ReactNode;
   footer?: ReactNode;
   maxWidthClass?: string;
+  /**
+   * 'responsive' (default): bottom sheet on small screens, centered dialog on sm+.
+   * 'center': vertically and horizontally centered within safe viewport bounds on all screens.
+   */
+  placement?: 'responsive' | 'center';
 }
+
+let activeModalCount = 0;
+let savedBodyOverflow = '';
 
 export function Modal({
   isOpen,
@@ -17,9 +26,10 @@ export function Modal({
   children,
   footer,
   maxWidthClass = 'max-w-lg',
+  placement = 'responsive',
 }: ModalProps) {
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen) return undefined;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
     };
@@ -27,11 +37,34 @@ export function Modal({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [isOpen, onClose]);
 
+  useEffect(() => {
+    if (!isOpen || typeof document === 'undefined') return undefined;
+
+    if (activeModalCount === 0) {
+      savedBodyOverflow = document.body.style.overflow;
+      document.body.style.overflow = 'hidden';
+    }
+    activeModalCount += 1;
+
+    return () => {
+      activeModalCount = Math.max(0, activeModalCount - 1);
+      if (activeModalCount === 0) {
+        document.body.style.overflow = savedBodyOverflow;
+      }
+    };
+  }, [isOpen]);
+
   if (!isOpen) return null;
 
-  return (
+  const isCentered = placement === 'center';
+
+  const modalContent = (
     <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 backdrop-blur-[1px]"
+      className={
+        isCentered
+          ? 'fixed inset-0 z-50 flex items-center justify-center modal-overlay-center overflow-hidden overscroll-contain backdrop-blur-[1px]'
+          : 'fixed inset-0 z-50 flex items-end sm:items-center justify-center modal-overlay-sheet sm:p-4 overflow-hidden overscroll-contain backdrop-blur-[1px]'
+      }
       style={{ backgroundColor: 'var(--modal-backdrop)' }}
       role="dialog"
       aria-modal="true"
@@ -41,28 +74,45 @@ export function Modal({
       }}
     >
       <div
-        className={`w-full ${maxWidthClass} max-h-[92dvh] flex flex-col rounded-t-2xl sm:rounded-2xl bg-[var(--bg-card)] border border-[var(--border-subtle)] shadow-2xl overflow-hidden`}
+        data-testid="modal-panel"
+        className={`w-full ${maxWidthClass} ${
+          isCentered
+            ? 'max-h-full rounded-2xl'
+            : 'max-h-full sm:max-h-[92dvh] rounded-t-2xl sm:rounded-2xl'
+        } flex flex-col bg-[var(--bg-card)] border border-[var(--card-border)] shadow-2xl overflow-hidden`}
       >
-        <div className="flex items-center justify-between gap-3 px-4 py-3.5 border-b border-[var(--border-subtle)] shrink-0">
-          <h2 className="text-base font-bold text-[var(--text-primary)]">{title}</h2>
+        <div className="flex items-center justify-between gap-3 px-4 py-3.5 border-b border-[var(--border-subtle)] bg-[var(--bg-card)] shrink-0">
+          <h2 className="text-base font-bold text-[var(--text-primary)] truncate">{title}</h2>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close dialog"
-            className="rounded-lg p-1.5 text-[var(--text-secondary)] hover:bg-[var(--bg-card-subtle)] cursor-pointer"
+            className="rounded-lg p-1.5 text-[var(--text-secondary)] hover:bg-[var(--bg-card-subtle)] cursor-pointer shrink-0"
           >
             <X className="h-5 w-5" />
           </button>
         </div>
 
-        <div className="overflow-y-auto px-4 py-4 flex-1 space-y-3.5">{children}</div>
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 space-y-3.5">
+          {children}
+        </div>
 
         {footer && (
-          <div className="px-4 py-3 border-t border-[var(--border-subtle)] bg-[var(--bg-card-subtle)]/50 shrink-0 pb-safe">
+          <div
+            className={`px-4 py-3 border-t border-[var(--border-subtle)] bg-[var(--bg-card-subtle)]/50 shrink-0 ${
+              isCentered ? '' : 'pb-safe'
+            }`}
+          >
             {footer}
           </div>
         )}
       </div>
     </div>
   );
+
+  if (typeof document !== 'undefined') {
+    return createPortal(modalContent, document.body);
+  }
+
+  return modalContent;
 }

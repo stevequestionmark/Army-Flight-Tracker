@@ -94,6 +94,7 @@ import {
   SheetSelectionModal,
 } from '../components/settings/ImportAndBackupModals';
 import { ShareAppSection } from '../components/settings/ShareAppSection';
+import { AboutSection } from '../components/settings/AboutSection';
 
 export function SettingsPage() {
   const appSettings = useAppSettings();
@@ -1150,6 +1151,9 @@ export function SettingsPage() {
 
       {/* Section 5: Share App (Local Offline QR Code & Production URL) */}
       <ShareAppSection />
+
+      {/* Section 6: About (Version Info & App README Viewer) */}
+      <AboutSection />
 
       {/* Default Aircraft Change Confirmation */}
       <Modal

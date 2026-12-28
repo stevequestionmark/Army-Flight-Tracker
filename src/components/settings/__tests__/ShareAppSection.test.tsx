@@ -98,6 +98,33 @@ describe('ShareAppSection & Production URL Configuration', () => {
     expect(screen.queryByTestId('share-app-qr')).not.toBeInTheDocument();
   });
 
+  it('centers the QR popup within safe viewport bounds, locks body scroll, and supports Escape and backdrop dismissal', async () => {
+    const user = userEvent.setup();
+    render(<ShareAppSection />);
+
+    await user.click(screen.getByRole('button', { name: /Share App/i }));
+    const dialog = screen.getByRole('dialog', { name: 'Share App' });
+    const panel = screen.getByTestId('modal-panel');
+
+    // Centered overlay with safe-area padding and viewport height constraint
+    expect(dialog.className).toContain('items-center');
+    expect(dialog.className).toContain('modal-overlay-center');
+    expect(panel.className).toContain('max-h-full');
+    expect(document.body.style.overflow).toBe('hidden');
+
+    // Close via Escape
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog', { name: 'Share App' })).not.toBeInTheDocument();
+    expect(document.body.style.overflow).toBe('');
+
+    // Reopen and close via backdrop click
+    await user.click(screen.getByRole('button', { name: /Share App/i }));
+    const reopened = screen.getByRole('dialog', { name: 'Share App' });
+    await user.click(reopened);
+    expect(screen.queryByRole('dialog', { name: 'Share App' })).not.toBeInTheDocument();
+    expect(document.body.style.overflow).toBe('');
+  });
+
   it('handles clipboard failure gracefully without showing a success message', async () => {
     const user = userEvent.setup();
     vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValue(new Error('Permission denied'));

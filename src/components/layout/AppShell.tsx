@@ -1,11 +1,11 @@
-import type { ReactNode } from 'react';
+import type { ComponentType, ReactNode } from 'react';
 import {
   BookOpen,
   LayoutDashboard,
-  Plane,
   Settings,
   WifiOff,
 } from 'lucide-react';
+import { BlackHawkIcon } from '../common/BlackHawkIcon';
 
 export type NavTab = 'dashboard' | 'flightlog' | 'academics' | 'settings';
 
@@ -16,9 +16,13 @@ interface AppShellProps {
   children: ReactNode;
 }
 
-const NAV_ITEMS: ReadonlyArray<{ id: NavTab; label: string; icon: typeof LayoutDashboard }> = [
+const NAV_ITEMS: ReadonlyArray<{
+  id: NavTab;
+  label: string;
+  icon: ComponentType<{ className?: string }>;
+}> = [
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
-  { id: 'flightlog', label: 'Flight Log', icon: Plane },
+  { id: 'flightlog', label: 'Flight Log', icon: BlackHawkIcon },
   { id: 'academics', label: 'Academics', icon: BookOpen },
   { id: 'settings', label: 'Settings', icon: Settings },
 ];
