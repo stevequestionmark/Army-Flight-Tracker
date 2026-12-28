@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import * as XLSX from 'xlsx';
 import { App } from '../../App';
@@ -511,7 +511,9 @@ describe('Army Aviation Flight Tracker PWA UI Flows', () => {
     await user.selectOptions(acftSelect, '__CUSTOM_AIRCRAFT__');
     await user.type(screen.getByLabelText(/Enter Custom Aircraft Designation/i), '  Bell 407  ');
     await user.click(screen.getByRole('button', { name: /^Add$/i }));
-    expect(screen.getByRole('combobox', { name: 'Aircraft' })).toHaveValue('Bell 407');
+    await waitFor(() => {
+      expect(screen.getByRole('combobox', { name: 'Aircraft' })).toHaveValue('Bell 407');
+    });
 
     await user.type(screen.getByLabelText(/^Day/i), '1.1');
     await user.type(screen.getByLabelText(/^Night/i), '0.4');
@@ -561,20 +563,21 @@ describe('Army Aviation Flight Tracker PWA UI Flows', () => {
     await user.selectOptions(defaultAcftSelect, 'MV-75');
     await user.click(screen.getByRole('button', { name: 'Apply Airframe Defaults' }));
 
-    // Verify Share App section remains positioned before About, and About shows version + README viewer
-    const shareSection = screen.getByRole('region', { name: 'Share App' });
+    // Verify Share App button lives inside the About card (no standalone Share App card) alongside version + README viewer
+    expect(screen.queryByRole('region', { name: 'Share App' })).not.toBeInTheDocument();
     const aboutSection = screen.getByRole('region', { name: 'About' });
-    expect(shareSection.compareDocumentPosition(aboutSection) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.getByTestId('app-version')).toHaveTextContent(/^v\d+\.\d+\.\d+/);
+    expect(within(aboutSection).getByRole('button', { name: /Share App/i })).toBeInTheDocument();
+    expect(within(aboutSection).getByRole('button', { name: /Read App README/i })).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: /Read App README/i }));
+    await user.click(within(aboutSection).getByRole('button', { name: /Read App README/i }));
     expect(await screen.findByTestId('app-readme-content')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Close' }));
     expect(screen.queryByRole('dialog', { name: 'App README' })).not.toBeInTheDocument();
 
-    // Verify Share App QR code is hidden until clicking the compact Share App button
+    // Verify Share App QR code is hidden until clicking Share App inside the About card
     expect(screen.queryByTestId('share-app-qr')).not.toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: /Share App/i }));
+    await user.click(within(aboutSection).getByRole('button', { name: /Share App/i }));
     expect(await screen.findByTestId('share-app-qr')).toBeInTheDocument();
     expect(screen.getByLabelText('Website Address')).toHaveValue(
       'https://army-flight-tracker.stevequestionmark.workers.dev'

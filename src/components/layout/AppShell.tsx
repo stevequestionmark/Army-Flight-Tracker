@@ -69,7 +69,9 @@ export function AppShell({ activeTab, onSelectTab, isOffline, children }: AppShe
                     : 'text-[var(--text-secondary)] hover:bg-[var(--bg-card-subtle)] hover:text-[var(--text-primary)]'
                 }`}
               >
-                <Icon className="h-5 w-5 shrink-0" />
+                <span className="w-9 flex items-center justify-center shrink-0">
+                  <Icon className="h-5 w-auto" />
+                </span>
                 <span>{item.label}</span>
               </button>
             );
@@ -120,11 +122,11 @@ export function AppShell({ activeTab, onSelectTab, isOffline, children }: AppShe
                 }`}
               >
                 <span
-                  className={`flex items-center justify-center rounded-full px-3.5 py-1 transition-colors ${
+                  className={`flex items-center justify-center rounded-full px-3 py-1 transition-colors ${
                     active ? 'bg-[var(--accent-container)] text-[var(--accent-on-container)]' : ''
                   }`}
                 >
-                  <Icon className="h-5 w-5" />
+                  <Icon className="h-5 w-auto" />
                 </span>
                 <span>{item.label}</span>
               </button>

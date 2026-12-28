@@ -5,9 +5,11 @@ import { loadAppReadme } from '../../config/readmeLoader';
 import { formatMilitaryDate } from '../../domain/services/dateUtils';
 import { MarkdownRenderer } from '../common/MarkdownRenderer';
 import { Modal } from '../common/Modal';
+import { ShareAppButton } from './ShareAppSection';
 
 interface AboutSectionProps {
   readmeLoader?: () => Promise<string>;
+  productionUrl?: string;
 }
 
 type ReadmeState =
@@ -21,7 +23,10 @@ function formatBuildDate(isoDate: string | null): string | null {
   return /^\d{4}-\d{2}-\d{2}$/.test(isoDate) ? formatMilitaryDate(isoDate) : isoDate;
 }
 
-export function AboutSection({ readmeLoader = loadAppReadme }: AboutSectionProps) {
+export function AboutSection({
+  readmeLoader = loadAppReadme,
+  productionUrl,
+}: AboutSectionProps) {
   const [isReadmeOpen, setIsReadmeOpen] = useState(false);
   const [readmeState, setReadmeState] = useState<ReadmeState>({ status: 'idle' });
 
@@ -100,14 +105,18 @@ export function AboutSection({ readmeLoader = loadAppReadme }: AboutSectionProps
         )}
       </dl>
 
-      <button
-        type="button"
-        onClick={() => setIsReadmeOpen(true)}
-        className="btn-secondary w-full"
-      >
-        <BookOpenText className="h-4 w-4" />
-        Read App README
-      </button>
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+        <ShareAppButton productionUrl={productionUrl} />
+
+        <button
+          type="button"
+          onClick={() => setIsReadmeOpen(true)}
+          className="btn-secondary w-full"
+        >
+          <BookOpenText className="h-4 w-4" />
+          Read App README
+        </button>
+      </div>
 
       <Modal
         isOpen={isReadmeOpen}

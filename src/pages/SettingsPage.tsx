@@ -93,7 +93,6 @@ import {
   FlightImportVerificationModal,
   SheetSelectionModal,
 } from '../components/settings/ImportAndBackupModals';
-import { ShareAppSection } from '../components/settings/ShareAppSection';
 import { AboutSection } from '../components/settings/AboutSection';
 
 export function SettingsPage() {
@@ -1149,10 +1148,7 @@ export function SettingsPage() {
         </button>
       </section>
 
-      {/* Section 5: Share App (Local Offline QR Code & Production URL) */}
-      <ShareAppSection />
-
-      {/* Section 6: About (Version Info & App README Viewer) */}
+      {/* Section 5: About (Version Info, Share App & App README Viewer) */}
       <AboutSection />
 
       {/* Default Aircraft Change Confirmation */}

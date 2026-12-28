@@ -24,6 +24,7 @@ describe('AboutSection, Centralized Version, and README Viewer', () => {
     expect(screen.getByText('Army Aviation Flight Tracker')).toBeInTheDocument();
     expect(screen.getByTestId('app-version')).toHaveTextContent(`v${packageJson.version}`);
     expect(screen.getByTestId('app-build-date')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Share App/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Read App README/i })).toBeInTheDocument();
   });
 

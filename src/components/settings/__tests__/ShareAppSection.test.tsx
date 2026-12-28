@@ -6,9 +6,9 @@ import {
   PRODUCTION_APP_URL,
   resolveProductionAppUrl,
 } from '../../../config/appConfig';
-import { ShareAppSection } from '../ShareAppSection';
+import { ShareAppButton } from '../ShareAppSection';
 
-describe('ShareAppSection & Production URL Configuration', () => {
+describe('ShareAppButton & Production URL Configuration', () => {
   afterEach(() => {
     vi.restoreAllMocks();
   });
@@ -51,7 +51,7 @@ describe('ShareAppSection & Production URL Configuration', () => {
       p.getAttribute('d')
     );
 
-    render(<ShareAppSection />);
+    render(<ShareAppButton />);
 
     // Initially collapsed: QR code and URL field are not visible inline
     expect(screen.queryByTestId('share-app-qr')).not.toBeInTheDocument();
@@ -100,7 +100,7 @@ describe('ShareAppSection & Production URL Configuration', () => {
 
   it('centers the QR popup within safe viewport bounds, locks body scroll, and supports Escape and backdrop dismissal', async () => {
     const user = userEvent.setup();
-    render(<ShareAppSection />);
+    render(<ShareAppButton />);
 
     await user.click(screen.getByRole('button', { name: /Share App/i }));
     const dialog = screen.getByRole('dialog', { name: 'Share App' });
@@ -129,7 +129,7 @@ describe('ShareAppSection & Production URL Configuration', () => {
     const user = userEvent.setup();
     vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValue(new Error('Permission denied'));
 
-    render(<ShareAppSection />);
+    render(<ShareAppButton />);
 
     await user.click(screen.getByRole('button', { name: /Share App/i }));
     await screen.findByTestId('share-app-qr');
@@ -145,14 +145,14 @@ describe('ShareAppSection & Production URL Configuration', () => {
 
   it('displays a clear configuration warning and no QR code in the dialog when production URL is missing or localhost', async () => {
     const user = userEvent.setup();
-    const { rerender } = render(<ShareAppSection productionUrl="" />);
+    const { rerender } = render(<ShareAppButton productionUrl="" />);
 
     await user.click(screen.getByRole('button', { name: /Share App/i }));
     expect(screen.getByRole('alert')).toHaveTextContent(/not configured/i);
     expect(screen.queryByTestId('share-app-qr')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Copy Website Address/i })).not.toBeInTheDocument();
 
-    rerender(<ShareAppSection productionUrl="https://localhost:4173" />);
+    rerender(<ShareAppButton productionUrl="https://localhost:4173" />);
     expect(screen.getByRole('alert')).toHaveTextContent(/localhost/i);
     expect(screen.queryByTestId('share-app-qr')).not.toBeInTheDocument();
   });

@@ -1,17 +1,17 @@
 import type { SVGProps } from 'react';
 
 /**
- * Clean left-facing UH-60 Black Hawk outline icon modeled after UH60 outline.webp.
- * Uses `currentColor` stroke styling matched to sibling Lucide navigation icons.
+ * Elongated left-facing UH-60 Black Hawk outline icon modeled after UH60 outline.webp.
+ * Uses a wide 38×20 viewBox and `currentColor` stroke styling matched to sibling Lucide icons.
  */
 export function BlackHawkIcon({ className, ...props }: SVGProps<SVGSVGElement>) {
   return (
     <svg
       xmlns="http://www.w3.org/2000/svg"
-      viewBox="0 0 24 24"
+      viewBox="0 0 38 20"
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.6"
+      strokeWidth="1.55"
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden="true"
@@ -19,24 +19,24 @@ export function BlackHawkIcon({ className, ...props }: SVGProps<SVGSVGElement>) 
       className={className}
       {...props}
     >
-      {/* Swept main rotor & mast */}
-      <path d="M1.2 8.1L8.8 8.3L16.8 6.4" />
-      <path d="M8.8 8.3V10.4" />
+      {/* Long swept main rotor & mast */}
+      <path d="M1.2 6.8L13.8 7.3L26.2 5.4" />
+      <path d="M13.8 7.3V9.3" />
 
-      {/* Left-facing UH-60 fuselage, arched engine fairing, tail boom & canted tail pylon */}
-      <path d="M8.8 10.4C11.4 10.45 12.9 11.2 14.4 12.3L18.4 13.7L20.7 10.1L19.8 14.9L16.9 15.9H5.4C3.3 15.8 2.2 15.15 2.2 14.15C2.2 13.55 2.75 13.45 3.15 13.35L5.5 11.1L8.8 10.4Z" />
+      {/* Elongated left-facing UH-60 fuselage, arched engine fairing, long tail boom & canted tail pylon */}
+      <path d="M13.8 9.3C17.2 9.4 19.6 10.1 21.8 11.2L29.6 12.2L33.4 8.2L32.3 12.8L32.8 13.8L31.6 13.5L27.5 14.3H6.8C4.6 14.2 3.5 13.6 3.5 12.7C3.5 12.1 4.0 12.0 4.5 11.9L7.6 9.9L13.8 9.3Z" />
 
-      {/* Iconic 4-blade X-shaped tail rotor at the top of the tail pylon */}
-      <path d="M19.3 6.9L22.2 12.5" strokeWidth="1.45" />
-      <path d="M18.3 11.3L23.0 8.5" strokeWidth="1.45" />
+      {/* Iconic 4-blade X-shaped tail rotor */}
+      <path d="M31.9 5.0L35.3 11.0" strokeWidth="1.35" />
+      <path d="M30.8 9.5L36.8 6.4" strokeWidth="1.35" />
 
       {/* Forward main wheel & slanted strut */}
-      <path d="M6.4 15.9L7.1 16.65" />
-      <circle cx="7.45" cy="17.5" r="1.25" />
+      <path d="M9.6 14.3L10.5 15.1" />
+      <circle cx="11.0" cy="16.0" r="1.45" />
 
-      {/* Rear tailwheel & slanted strut */}
-      <path d="M16.5 15.9L17.65 17.65" />
-      <circle cx="18.0" cy="18.35" r="0.85" />
+      {/* Smaller rear tailwheel & longer slanted strut */}
+      <path d="M27.1 14.3L28.6 16.2" strokeWidth="1.35" />
+      <circle cx="29.0" cy="16.75" r="0.65" strokeWidth="1.2" />
     </svg>
   );
 }

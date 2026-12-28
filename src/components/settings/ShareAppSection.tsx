@@ -4,11 +4,15 @@ import QRCode from 'qrcode';
 import { PRODUCTION_APP_URL, resolveProductionAppUrl } from '../../config/appConfig';
 import { Modal } from '../common/Modal';
 
-interface ShareAppSectionProps {
+interface ShareAppButtonProps {
   productionUrl?: string;
+  className?: string;
 }
 
-export function ShareAppSection({ productionUrl = PRODUCTION_APP_URL }: ShareAppSectionProps) {
+export function ShareAppButton({
+  productionUrl = PRODUCTION_APP_URL,
+  className = 'btn-primary w-full',
+}: ShareAppButtonProps) {
   const resolved = resolveProductionAppUrl(productionUrl);
   const [isOpen, setIsOpen] = useState(false);
   const [qrSvg, setQrSvg] = useState<string>('');
@@ -88,30 +92,18 @@ export function ShareAppSection({ productionUrl = PRODUCTION_APP_URL }: ShareApp
   };
 
   return (
-    <section aria-label="Share App" className="card-surface p-4">
-      <div className="flex items-center justify-between gap-3">
-        <div className="min-w-0">
-          <div className="flex items-center gap-2">
-            <QrCode className="h-4 w-4 text-[var(--accent-primary)] shrink-0" />
-            <h2 className="text-base font-bold">Share App</h2>
-          </div>
-          <p className="text-xs text-[var(--text-secondary)] mt-0.5">
-            Open QR code and copyable link to install on another device.
-          </p>
-        </div>
-
-        <button
-          type="button"
-          onClick={() => {
-            setCopyStatus('idle');
-            setIsOpen(true);
-          }}
-          className="btn-primary text-xs px-3 py-2 shrink-0"
-        >
-          <QrCode className="h-4 w-4" />
-          Share App
-        </button>
-      </div>
+    <>
+      <button
+        type="button"
+        onClick={() => {
+          setCopyStatus('idle');
+          setIsOpen(true);
+        }}
+        className={className}
+      >
+        <QrCode className="h-4 w-4" />
+        Share App
+      </button>
 
       <Modal
         isOpen={isOpen}
@@ -222,6 +214,6 @@ export function ShareAppSection({ productionUrl = PRODUCTION_APP_URL }: ShareApp
           </div>
         )}
       </Modal>
-    </section>
+    </>
   );
 }
