@@ -4,12 +4,15 @@ import {
   ChevronDown,
   ChevronUp,
   Edit3,
+  Plus,
   RotateCcw,
+  Trash2,
 } from 'lucide-react';
 import {
   ANNUAL_ACADEMIC_ORDER,
   APART_ACADEMIC_TITLES,
   APART_FLIGHT_TITLES,
+  evaluateAnnualAcademicStatus,
   type AcademicItem,
   type CBATOState,
 } from '../../domain/models/academics';
@@ -18,24 +21,45 @@ import {
   resetAcademicCategory,
   resetAcademicItem,
   resetCBATO,
+  saveCBATOEntries,
   toggleCBATOCheckbox,
   updateAcademicItem,
-  updateCBATOLabels,
-  updateCBATOMetadata,
 } from '../../repositories/academicsRepository';
 import { ConfirmationDialog } from '../common/ConfirmationDialog';
 import { DateInput } from '../common/DateInput';
 import { Modal } from '../common/Modal';
 import { StatusBadge } from '../common/StatusBadge';
 
+function getStatusColor(status: 'CURRENT' | 'WARNING' | 'EXPIRED'): string {
+  if (status === 'CURRENT') return 'var(--status-green)';
+  if (status === 'WARNING') return 'var(--status-yellow)';
+  return 'var(--status-red)';
+}
+
 function AcademicItemCard({
   item,
   onClick,
+  isAnnual = false,
+  warningThresholdDays = 15,
 }: {
   item: AcademicItem;
   onClick: () => void;
+  isAnnual?: boolean;
+  warningThresholdDays?: number;
 }) {
   const isComplete = item.completionDate !== null;
+  const annualEval = isAnnual
+    ? evaluateAnnualAcademicStatus(item.completionDate, warningThresholdDays)
+    : null;
+
+  const badgeStatus = annualEval ? annualEval.status : isComplete ? 'CURRENT' : 'EXPIRED';
+  const badgeLabel = annualEval ? annualEval.label : isComplete ? 'COMPLETE' : 'INCOMPLETE';
+  const dateTextColor = !isComplete
+    ? 'var(--text-secondary)'
+    : annualEval
+      ? getStatusColor(annualEval.status)
+      : 'var(--status-green)';
+
   return (
     <button
       type="button"
@@ -46,20 +70,23 @@ function AcademicItemCard({
         <div className="text-sm font-bold text-[var(--text-primary)]">{item.title}</div>
         <div
           className="text-xs mt-0.5 font-medium"
-          style={{ color: isComplete ? 'var(--status-green)' : 'var(--text-secondary)' }}
+          style={{ color: dateTextColor }}
         >
           Completed: {item.completionDate ? formatMilitaryDate(item.completionDate) : 'Incomplete'}
         </div>
+        {annualEval?.expirationDate && (
+          <div className="text-[11px] text-[var(--text-secondary)] mt-0.5">
+            {annualEval.label === 'EXPIRED' ? 'Expired' : 'Expires'}:{' '}
+            {formatMilitaryDate(annualEval.expirationDate)}
+          </div>
+        )}
         {item.remarks && (
           <div className="text-[11px] text-[var(--text-secondary)] mt-0.5 line-clamp-2">
             Remarks: {item.remarks}
           </div>
         )}
       </div>
-      <StatusBadge
-        status={isComplete ? 'CURRENT' : 'EXPIRED'}
-        label={isComplete ? 'COMPLETE' : 'INCOMPLETE'}
-      />
+      <StatusBadge status={badgeStatus} label={badgeLabel} />
     </button>
   );
 }
@@ -221,20 +248,70 @@ export function ApartTab({ items }: { items: readonly AcademicItem[] }) {
   );
 }
 
-function CBATOCard({ cbatoState }: { cbatoState: CBATOState }) {
+interface DraftCBATOEntry {
+  key: string;
+  label: string;
+  isChecked: boolean;
+}
+
+function CBATOCard({
+  cbatoState,
+  warningThresholdDays,
+}: {
+  cbatoState: CBATOState;
+  warningThresholdDays: number;
+}) {
   const [expanded, setExpanded] = useState(false);
   const [showEditModal, setShowEditModal] = useState(false);
   const [showResetConfirm, setShowResetConfirm] = useState(false);
 
   const [draftDate, setDraftDate] = useState<string | null>(cbatoState.completionDate);
   const [draftRemarks, setDraftRemarks] = useState(cbatoState.remarks);
-  const [draftLabels, setDraftLabels] = useState<Array<{ id: number; label: string }>>([]);
+  const [draftEntries, setDraftEntries] = useState<DraftCBATOEntry[]>([]);
+  const [newItemLabel, setNewItemLabel] = useState('');
+
+  const annualEval = evaluateAnnualAcademicStatus(
+    cbatoState.completionDate,
+    warningThresholdDays
+  );
+
+  const badgeStatus = cbatoState.hasDiscrepancy
+    ? 'WARNING'
+    : cbatoState.isComplete
+      ? annualEval.status
+      : 'EXPIRED';
+  const badgeLabel = cbatoState.hasDiscrepancy
+    ? 'DISCREPANCY'
+    : cbatoState.isComplete
+      ? annualEval.label
+      : 'INCOMPLETE';
 
   const openEdit = () => {
     setDraftDate(cbatoState.completionDate);
     setDraftRemarks(cbatoState.remarks);
-    setDraftLabels(cbatoState.items.map((i) => ({ id: i.id, label: i.label })));
+    setDraftEntries(
+      cbatoState.items.map((i) => ({
+        key: `existing-${i.id}`,
+        label: i.label,
+        isChecked: i.isChecked,
+      }))
+    );
+    setNewItemLabel('');
     setShowEditModal(true);
+  };
+
+  const addDraftEntry = () => {
+    const trimmed = newItemLabel.trim();
+    if (!trimmed) return;
+    setDraftEntries((prev) => [
+      ...prev,
+      {
+        key: `new-${Date.now()}-${prev.length}`,
+        label: trimmed,
+        isChecked: false,
+      },
+    ]);
+    setNewItemLabel('');
   };
 
   return (
@@ -256,14 +333,24 @@ function CBATOCard({ cbatoState }: { cbatoState: CBATOState }) {
           <div className="min-w-0">
             <div className="text-sm font-bold text-[var(--text-primary)]">CBAT-O Checklist</div>
             {cbatoState.completionDate ? (
-              <div
-                className="text-xs font-medium mt-0.5"
-                style={{
-                  color: cbatoState.hasDiscrepancy ? 'var(--status-red)' : 'var(--status-green)',
-                }}
-              >
-                Completed: {formatMilitaryDate(cbatoState.completionDate)}
-              </div>
+              <>
+                <div
+                  className="text-xs font-medium mt-0.5"
+                  style={{
+                    color: cbatoState.hasDiscrepancy
+                      ? 'var(--status-red)'
+                      : getStatusColor(annualEval.status),
+                  }}
+                >
+                  Completed: {formatMilitaryDate(cbatoState.completionDate)}
+                </div>
+                {annualEval.expirationDate && (
+                  <div className="text-[11px] text-[var(--text-secondary)] mt-0.5">
+                    {annualEval.label === 'EXPIRED' ? 'Expired' : 'Expires'}:{' '}
+                    {formatMilitaryDate(annualEval.expirationDate)}
+                  </div>
+                )}
+              </>
             ) : (
               <div className="text-xs text-[var(--text-secondary)] mt-0.5">
                 {cbatoState.items.filter((i) => i.isChecked).length} of {cbatoState.items.length} checked
@@ -277,22 +364,7 @@ function CBATOCard({ cbatoState }: { cbatoState: CBATOState }) {
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
-            <StatusBadge
-              status={
-                cbatoState.isComplete
-                  ? 'CURRENT'
-                  : cbatoState.hasDiscrepancy
-                    ? 'WARNING'
-                    : 'EXPIRED'
-              }
-              label={
-                cbatoState.isComplete
-                  ? 'COMPLETE'
-                  : cbatoState.hasDiscrepancy
-                    ? 'DISCREPANCY'
-                    : 'INCOMPLETE'
-              }
-            />
+            <StatusBadge status={badgeStatus} label={badgeLabel} />
             {expanded ? (
               <ChevronUp className="h-4 w-4 text-[var(--text-secondary)]" />
             ) : (
@@ -308,27 +380,33 @@ function CBATOCard({ cbatoState }: { cbatoState: CBATOState }) {
           >
             <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
             <span>
-              Discrepancy: Completion date is recorded, but one or more checklist items are unchecked. Re-check items, clear the date in Edit, or reset CBAT-O.
+              Discrepancy: Completion date is recorded, but one or more checklist items are unchecked. Re-check items, clear the date in Edit Entries, or reset CBAT-O.
             </span>
           </div>
         )}
 
         {expanded && (
           <div className="pt-2 border-t border-[var(--border-subtle)] space-y-2">
-            {cbatoState.items.map((item) => (
-              <label
-                key={item.id}
-                className="flex items-center gap-2.5 py-1 cursor-pointer select-none"
-              >
-                <input
-                  type="checkbox"
-                  checked={item.isChecked}
-                  onChange={(e) => toggleCBATOCheckbox(item.id, e.target.checked)}
-                  className="h-4 w-4 accent-[var(--accent-primary)] shrink-0"
-                />
-                <span className="text-sm text-[var(--text-primary)]">{item.label}</span>
-              </label>
-            ))}
+            {cbatoState.items.length === 0 ? (
+              <p className="text-xs text-[var(--text-secondary)]">
+                No checklist items configured. Use Edit Entries to add items.
+              </p>
+            ) : (
+              cbatoState.items.map((item) => (
+                <label
+                  key={item.id}
+                  className="flex items-center gap-2.5 py-1 cursor-pointer select-none"
+                >
+                  <input
+                    type="checkbox"
+                    checked={item.isChecked}
+                    onChange={(e) => toggleCBATOCheckbox(item.id, e.target.checked)}
+                    className="h-4 w-4 accent-[var(--accent-primary)] shrink-0"
+                  />
+                  <span className="text-sm text-[var(--text-primary)]">{item.label}</span>
+                </label>
+              ))
+            )}
 
             <div className="pt-2 flex items-center justify-end gap-2">
               <button
@@ -337,7 +415,7 @@ function CBATOCard({ cbatoState }: { cbatoState: CBATOState }) {
                 className="btn-secondary text-xs px-3 py-1.5"
               >
                 <Edit3 className="h-3.5 w-3.5" />
-                Edit CBAT-O
+                Edit Entries
               </button>
               <button
                 type="button"
@@ -351,10 +429,10 @@ function CBATOCard({ cbatoState }: { cbatoState: CBATOState }) {
         )}
       </div>
 
-      {/* Edit CBAT-O Labels, Date & Remarks */}
+      {/* Edit CBAT-O Entries (Add, Rename, Delete), Date & Remarks */}
       <Modal
         isOpen={showEditModal}
-        title="Edit CBAT-O Checklist"
+        title="Edit CBAT-O Entries"
         onClose={() => setShowEditModal(false)}
         maxWidthClass="max-w-md"
         footer={
@@ -369,8 +447,11 @@ function CBATOCard({ cbatoState }: { cbatoState: CBATOState }) {
             <button
               type="button"
               onClick={async () => {
-                await updateCBATOLabels(draftLabels);
-                await updateCBATOMetadata(draftDate, draftRemarks);
+                const pendingNew = newItemLabel.trim();
+                const finalEntries = pendingNew
+                  ? [...draftEntries, { label: pendingNew, isChecked: false }]
+                  : draftEntries;
+                await saveCBATOEntries(finalEntries, draftDate, draftRemarks);
                 setShowEditModal(false);
               }}
               className="btn-primary"
@@ -404,24 +485,72 @@ function CBATOCard({ cbatoState }: { cbatoState: CBATOState }) {
           />
         </div>
 
+        {/* Add new checklist item */}
+        <div className="rounded-xl bg-[var(--bg-card-subtle)] p-3 space-y-2">
+          <div className="text-xs font-bold">Add New Checklist Item</div>
+          <div className="flex items-center gap-2">
+            <input
+              type="text"
+              value={newItemLabel}
+              onChange={(e) => setNewItemLabel(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  addDraftEntry();
+                }
+              }}
+              placeholder="Checklist item title..."
+              className="input-field flex-1"
+            />
+            <button
+              type="button"
+              onClick={addDraftEntry}
+              disabled={!newItemLabel.trim()}
+              aria-label="Add CBAT-O item"
+              className="btn-primary px-3"
+            >
+              <Plus className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+
+        {/* Existing items */}
         <div className="space-y-2 pt-1">
           <span className="block text-xs font-bold text-[var(--text-secondary)]">
-            Checklist Item Labels
+            Checklist Items
           </span>
-          {draftLabels.map((entry, idx) => (
-            <input
-              key={entry.id}
-              type="text"
-              aria-label={`CBAT-O item ${idx + 1}`}
-              value={entry.label}
-              onChange={(e) =>
-                setDraftLabels((prev) =>
-                  prev.map((p) => (p.id === entry.id ? { ...p, label: e.target.value } : p))
-                )
-              }
-              className="input-field"
-            />
-          ))}
+          {draftEntries.length === 0 ? (
+            <p className="text-xs text-[var(--text-secondary)] py-1">
+              No checklist items. Add an item above.
+            </p>
+          ) : (
+            draftEntries.map((entry, idx) => (
+              <div key={entry.key} className="flex items-center gap-2">
+                <input
+                  type="text"
+                  aria-label={`CBAT-O item ${idx + 1}`}
+                  value={entry.label}
+                  onChange={(e) =>
+                    setDraftEntries((prev) =>
+                      prev.map((p) => (p.key === entry.key ? { ...p, label: e.target.value } : p))
+                    )
+                  }
+                  placeholder="Checklist item"
+                  className="input-field flex-1"
+                />
+                <button
+                  type="button"
+                  aria-label={`Remove ${entry.label || `CBAT-O item ${idx + 1}`}`}
+                  onClick={() =>
+                    setDraftEntries((prev) => prev.filter((p) => p.key !== entry.key))
+                  }
+                  className="p-2 rounded-lg text-[var(--status-red)] hover:bg-[var(--status-red-bg)] cursor-pointer shrink-0"
+                >
+                  <Trash2 className="h-4 w-4" />
+                </button>
+              </div>
+            ))
+          )}
         </div>
       </Modal>
 
@@ -444,9 +573,11 @@ function CBATOCard({ cbatoState }: { cbatoState: CBATOState }) {
 export function AnnualTab({
   items,
   cbatoState,
+  warningThresholdDays,
 }: {
   items: readonly AcademicItem[];
   cbatoState: CBATOState;
+  warningThresholdDays: number;
 }) {
   const [editingItem, setEditingItem] = useState<AcademicItem | null>(null);
   const [showResetAll, setShowResetAll] = useState(false);
@@ -470,10 +601,19 @@ export function AnnualTab({
 
       <div className="space-y-2">
         {orderedStandard.map((item) => (
-          <AcademicItemCard key={item.id} item={item} onClick={() => setEditingItem(item)} />
+          <AcademicItemCard
+            key={item.id}
+            item={item}
+            isAnnual
+            warningThresholdDays={warningThresholdDays}
+            onClick={() => setEditingItem(item)}
+          />
         ))}
 
-        <CBATOCard cbatoState={cbatoState} />
+        <CBATOCard
+          cbatoState={cbatoState}
+          warningThresholdDays={warningThresholdDays}
+        />
       </div>
 
       {editingItem && (

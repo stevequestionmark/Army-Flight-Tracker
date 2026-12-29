@@ -114,7 +114,7 @@ export function AboutSection({
           className="btn-secondary w-full"
         >
           <BookOpenText className="h-4 w-4" />
-          Read App README
+          README
         </button>
       </div>
 

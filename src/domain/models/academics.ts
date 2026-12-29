@@ -1,5 +1,5 @@
 import type { CurrencyStatus } from './currency';
-import { daysBetween, todayIsoDate } from '../services/dateUtils';
+import { addCalendarYears, daysBetween, todayIsoDate } from '../services/dateUtils';
 
 export type AcademicCategory = 'APART' | 'ANNUAL_ACADEMICS';
 
@@ -12,9 +12,70 @@ export interface AcademicItem {
 }
 
 export interface CBATOChecklistItem {
-  id: number; // 1..5
+  id: number;
   label: string;
   isChecked: boolean;
+}
+
+export type AnnualAcademicBadgeLabel = 'COMPLETE' | 'COMING DUE' | 'EXPIRED' | 'INCOMPLETE';
+
+export interface AnnualAcademicEvaluation {
+  status: CurrencyStatus;
+  label: AnnualAcademicBadgeLabel;
+  expirationDate: string | null;
+  daysRemaining: number | null;
+}
+
+/**
+ * Evaluates an Annual Academic class (including CBAT-O) against a 1-calendar-year
+ * expiration period using the configured warning threshold in days.
+ * - No completion date -> EXPIRED status color with INCOMPLETE label.
+ * - Days remaining < 0 -> EXPIRED (red).
+ * - 0 <= days remaining <= warningThresholdDays -> WARNING / COMING DUE (yellow).
+ * - Days remaining > warningThresholdDays -> CURRENT / COMPLETE (green).
+ */
+export function evaluateAnnualAcademicStatus(
+  completionDate: string | null,
+  warningThresholdDays: number = 15,
+  referenceDate: string = todayIsoDate()
+): AnnualAcademicEvaluation {
+  if (!completionDate) {
+    return {
+      status: 'EXPIRED',
+      label: 'INCOMPLETE',
+      expirationDate: null,
+      daysRemaining: null,
+    };
+  }
+
+  const expirationDate = addCalendarYears(completionDate, 1);
+  const daysRemaining = daysBetween(referenceDate, expirationDate);
+  const safeWarn = Math.max(0, Math.trunc(warningThresholdDays));
+
+  if (daysRemaining < 0) {
+    return {
+      status: 'EXPIRED',
+      label: 'EXPIRED',
+      expirationDate,
+      daysRemaining,
+    };
+  }
+
+  if (daysRemaining <= safeWarn) {
+    return {
+      status: 'WARNING',
+      label: 'COMING DUE',
+      expirationDate,
+      daysRemaining,
+    };
+  }
+
+  return {
+    status: 'CURRENT',
+    label: 'COMPLETE',
+    expirationDate,
+    daysRemaining,
+  };
 }
 
 export interface CBATOState {

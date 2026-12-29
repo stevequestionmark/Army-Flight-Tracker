@@ -106,6 +106,10 @@ describe('Army Aviation Flight Tracker PWA UI Flows', () => {
     expect(screen.getByText('CBAT-O Checklist')).toBeInTheDocument();
 
     await user.click(screen.getByRole('tab', { name: 'OAATS' }));
+    expect(screen.getByRole('heading', { name: 'OAATS Checklist' })).toBeInTheDocument();
+    expect(screen.getByText('Fiscal Year')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Import$/i })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Reset All' })).toBeInTheDocument();
     expect(screen.getByText('OCTOBER')).toBeInTheDocument();
     expect(screen.getByText('SEPTEMBER')).toBeInTheDocument();
 
@@ -579,9 +583,10 @@ describe('Army Aviation Flight Tracker PWA UI Flows', () => {
     const aboutSection = screen.getByRole('region', { name: 'About' });
     expect(screen.getByTestId('app-version')).toHaveTextContent(/^v\d+\.\d+\.\d+/);
     expect(within(aboutSection).getByRole('button', { name: /Share App/i })).toBeInTheDocument();
-    expect(within(aboutSection).getByRole('button', { name: /Read App README/i })).toBeInTheDocument();
+    expect(within(aboutSection).getByRole('button', { name: 'README' })).toBeInTheDocument();
+    expect(within(aboutSection).queryByRole('button', { name: /Read App README/i })).not.toBeInTheDocument();
 
-    await user.click(within(aboutSection).getByRole('button', { name: /Read App README/i }));
+    await user.click(within(aboutSection).getByRole('button', { name: 'README' }));
     expect(await screen.findByTestId('app-readme-content')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Close' }));
     expect(screen.queryByRole('dialog', { name: 'App README' })).not.toBeInTheDocument();
@@ -656,5 +661,123 @@ describe('Army Aviation Flight Tracker PWA UI Flows', () => {
     });
     expect(within(summarySection).queryByText('CP - Co-Pilot')).not.toBeInTheDocument();
     expect(within(summarySection).getAllByText('3.0 hrs').length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('updates flight currencies and annual academic expirations when Warning (Days) changes, and supports adding/deleting CBAT-O entries', async () => {
+    const user = userEvent.setup();
+    const today = todayIsoDate();
+
+    // Seed a flight 40 days ago (20 days remaining on 60-day Overall Flight & NVG lookback)
+    await db.flightEntries.add({
+      date: addDays(today, -40),
+      recordType: 'AIRCRAFT',
+      aircraftType: 'UH-60M',
+      customSimulatorName: '',
+      tailNumber: '20-40404',
+      dutyPosition: 'PI',
+      missionSymbol: 'T',
+      totalTenths: 20,
+      dayTenths: 10,
+      nightTenths: 0,
+      nvgTenths: 10,
+      wxTenths: 0,
+      hoodTenths: 0,
+      nvsTenths: 0,
+      seatPosition: 'NONE',
+      isExtension: false,
+      iterations: {},
+      departure: '',
+      destination: '',
+      remarks: 'Currency warning test',
+    });
+
+    // Seed Annual Academics:
+    // - CBRN Flight completed today -> COMPLETE
+    // - ACT-E completed 345 days ago (~20 days until 1-year expiration) -> COMPLETE at 15d warning, COMING DUE at 25d warning
+    // - HIRTA completed 400 days ago -> EXPIRED
+    await db.academicItems.put({
+      id: 'ANNUAL_CBRN_FLIGHT',
+      category: 'ANNUAL_ACADEMICS',
+      title: 'CBRN Flight',
+      completionDate: today,
+      remarks: '',
+    });
+    await db.academicItems.put({
+      id: 'ANNUAL_ACT_E',
+      category: 'ANNUAL_ACADEMICS',
+      title: 'ACT-E',
+      completionDate: addDays(today, -345),
+      remarks: '',
+    });
+    await db.academicItems.put({
+      id: 'ANNUAL_HIRTA',
+      category: 'ANNUAL_ACADEMICS',
+      title: 'HIRTA',
+      completionDate: addDays(today, -400),
+      remarks: '',
+    });
+
+    render(<App />);
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: 'Dashboard' })).toBeInTheDocument();
+    });
+
+    // At default 15d warning, 20d remaining -> Overall Flight & NVG are CURRENT (green)
+    const currenciesSection = screen.getByRole('region', { name: 'Flight Currencies' });
+    expect(within(currenciesSection).getAllByText('CURRENT')).toHaveLength(2);
+    expect(within(currenciesSection).queryByText('WARNING')).not.toBeInTheDocument();
+
+    // Check Annual Academics at 15d warning: CBRN Flight & ACT-E are COMPLETE, HIRTA is EXPIRED
+    await user.click(screen.getAllByRole('button', { name: 'Academics' })[0]);
+    await user.click(await screen.findByRole('tab', { name: 'Annual' }));
+    expect(screen.getAllByText('COMPLETE')).toHaveLength(2);
+    expect(screen.getByText('EXPIRED')).toBeInTheDocument();
+    expect(screen.queryByText('COMING DUE')).not.toBeInTheDocument();
+
+    // Edit CBAT-O entries: add a custom item and remove an existing one
+    await user.click(screen.getByText('CBAT-O Checklist'));
+    await user.click(screen.getByRole('button', { name: /Edit Entries/i }));
+    expect(screen.getByRole('heading', { name: 'Edit CBAT-O Entries' })).toBeInTheDocument();
+
+    await user.type(screen.getByPlaceholderText('Checklist item title...'), 'CIRCM Systems');
+    await user.click(screen.getByRole('button', { name: 'Add CBAT-O item' }));
+    await user.click(screen.getByRole('button', { name: 'Remove AVR-2B' }));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    await waitFor(() => {
+      expect(screen.getByText('CIRCM Systems')).toBeInTheDocument();
+    });
+    expect(screen.queryByText('AVR-2B')).not.toBeInTheDocument();
+
+    // Raise Settings Warning (Days) from 15 to 25 and apply changes
+    await user.click(screen.getAllByRole('button', { name: 'Settings' })[0]);
+    const warnField = await screen.findByLabelText('Warning (Days)');
+    await user.clear(warnField);
+    await user.type(warnField, '25');
+    await user.click(screen.getByRole('button', { name: 'Apply Changes' }));
+
+    await waitFor(async () => {
+      const currencies = await db.currencyDefinitions.toArray();
+      expect(currencies.every((c) => c.warningThresholdDays === 25)).toBe(true);
+    });
+
+    // Dashboard currencies (20d remaining <= 25d warning) immediately switch to WARNING
+    await user.click(screen.getAllByRole('button', { name: 'Dashboard' })[0]);
+    await waitFor(() => {
+      const updatedCurrencies = screen.getByRole('region', { name: 'Flight Currencies' });
+      expect(within(updatedCurrencies).getAllByText('WARNING')).toHaveLength(2);
+    });
+
+    // Annual Academics (ACT-E ~20d remaining <= 25d warning) immediately switches to COMING DUE
+    await user.click(screen.getAllByRole('button', { name: 'Academics' })[0]);
+    await user.click(await screen.findByRole('tab', { name: 'Annual' }));
+    expect(screen.getByText('COMING DUE')).toBeInTheDocument();
+    expect(screen.getAllByText('COMPLETE')).toHaveLength(1);
+    expect(screen.getByText('EXPIRED')).toBeInTheDocument();
+
+    // Verify Flight Log search input carries pl-10 clearance for the magnifying glass icon
+    await user.click(screen.getAllByRole('button', { name: 'Flight Log' })[0]);
+    const searchInput = await screen.findByLabelText('Search flights');
+    expect(searchInput.className).toContain('pl-10');
   });
 });

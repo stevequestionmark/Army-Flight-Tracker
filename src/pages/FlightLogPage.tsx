@@ -218,7 +218,7 @@ export function FlightLogPage() {
             onChange={(e) => setFilter((f) => ({ ...f, searchQuery: e.target.value }))}
             placeholder="Search tail, airport, remarks..."
             aria-label="Search flights"
-            className="input-field pl-9 pr-8"
+            className="input-field pl-10 pr-9"
           />
           {filter.searchQuery && (
             <button

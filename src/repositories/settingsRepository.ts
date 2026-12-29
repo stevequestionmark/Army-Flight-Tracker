@@ -27,7 +27,27 @@ export async function updateRequirementSettings(
   settings: RequirementSettings,
   database: FlightTrackerDatabase = defaultDb
 ): Promise<void> {
-  await database.requirementSettings.put({ ...settings, id: 1 });
+  const normalizedWarn = Math.max(0, Math.trunc(settings.warningThresholdDays));
+  await database.transaction(
+    'rw',
+    [database.requirementSettings, database.currencyDefinitions],
+    async () => {
+      await database.requirementSettings.put({
+        ...settings,
+        id: 1,
+        warningThresholdDays: normalizedWarn,
+      });
+
+      const currencies = await database.currencyDefinitions.toArray();
+      for (const curr of currencies) {
+        if (curr.id !== undefined && curr.warningThresholdDays !== normalizedWarn) {
+          await database.currencyDefinitions.update(curr.id, {
+            warningThresholdDays: normalizedWarn,
+          });
+        }
+      }
+    }
+  );
 }
 
 export async function changeDefaultAircraft(

@@ -1303,6 +1303,7 @@ export function SettingsPage() {
           initial={currencyModalState.editing}
           customAircraftNames={customAircraftNames}
           iterationCounterNames={counters.map((c) => c.name)}
+          defaultWarningDays={reqSettings.warningThresholdDays}
           onSave={async (curr) => {
             await saveCurrency(curr);
           }}

@@ -44,7 +44,11 @@ export async function addIterationCounter(
 
   return database.transaction(
     'rw',
-    [database.iterationCounterDefinitions, database.currencyDefinitions],
+    [
+      database.iterationCounterDefinitions,
+      database.currencyDefinitions,
+      database.requirementSettings,
+    ],
     async () => {
       const existingCounters = await database.iterationCounterDefinitions.toArray();
       if (existingCounters.some((c) => c.name.toLowerCase() === name.toLowerCase())) {
@@ -58,6 +62,8 @@ export async function addIterationCounter(
         (c) => c.targetIterationName?.toLowerCase() === name.toLowerCase()
       );
       if (!hasMatchingCurrency) {
+        const reqSettings = await database.requirementSettings.get(1);
+        const defaultWarnDays = reqSettings?.warningThresholdDays ?? 15;
         await database.currencyDefinitions.add({
           name,
           ruleType: 'ITERATION_BASED',
@@ -68,7 +74,7 @@ export async function addIterationCounter(
           targetIterationName: name,
           targetAircraft: null,
           targetDuty: null,
-          warningThresholdDays: 15,
+          warningThresholdDays: defaultWarnDays,
           isEnabled: true,
           isSystemDefault: false,
         });

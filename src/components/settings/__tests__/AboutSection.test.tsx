@@ -25,7 +25,8 @@ describe('AboutSection, Centralized Version, and README Viewer', () => {
     expect(screen.getByTestId('app-version')).toHaveTextContent(`v${packageJson.version}`);
     expect(screen.getByTestId('app-build-date')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Share App/i })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Read App README/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'README' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Read App README/i })).not.toBeInTheDocument();
   });
 
   it('opens the README popup with actual README.md content rendered as formatted Markdown and supports standard dismissal', async () => {
@@ -33,7 +34,7 @@ describe('AboutSection, Centralized Version, and README Viewer', () => {
     render(<AboutSection />);
 
     // Open popup
-    await user.click(screen.getByRole('button', { name: /Read App README/i }));
+    await user.click(screen.getByRole('button', { name: 'README' }));
     const dialog = screen.getByRole('dialog', { name: 'App README' });
     expect(dialog).toBeInTheDocument();
     expect(document.body.style.overflow).toBe('hidden');
@@ -68,7 +69,7 @@ describe('AboutSection, Centralized Version, and README Viewer', () => {
     expect(document.body.style.overflow).toBe('');
 
     // Reopen and dismiss by clicking the backdrop outside the modal panel
-    await user.click(screen.getByRole('button', { name: /Read App README/i }));
+    await user.click(screen.getByRole('button', { name: 'README' }));
     const reopenedDialog = await screen.findByRole('dialog', { name: 'App README' });
     await user.click(reopenedDialog);
     await waitFor(() => {
@@ -76,7 +77,7 @@ describe('AboutSection, Centralized Version, and README Viewer', () => {
     });
 
     // Reopen and dismiss via Close button
-    await user.click(screen.getByRole('button', { name: /Read App README/i }));
+    await user.click(screen.getByRole('button', { name: 'README' }));
     await screen.findByTestId('app-readme-content');
     await user.click(screen.getByRole('button', { name: 'Close' }));
     expect(screen.queryByRole('dialog', { name: 'App README' })).not.toBeInTheDocument();
@@ -87,7 +88,7 @@ describe('AboutSection, Centralized Version, and README Viewer', () => {
     const failingLoader = vi.fn().mockRejectedValue(new Error('File missing'));
 
     const { rerender } = render(<AboutSection readmeLoader={failingLoader} />);
-    await user.click(screen.getByRole('button', { name: /Read App README/i }));
+    await user.click(screen.getByRole('button', { name: 'README' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent(/Unable to load the application README/i);
     expect(screen.queryByTestId('app-readme-content')).not.toBeInTheDocument();
@@ -96,7 +97,7 @@ describe('AboutSection, Centralized Version, and README Viewer', () => {
     // Empty README fallback
     const emptyLoader = vi.fn().mockResolvedValue('   \n  ');
     rerender(<AboutSection readmeLoader={emptyLoader} />);
-    await user.click(screen.getByRole('button', { name: /Read App README/i }));
+    await user.click(screen.getByRole('button', { name: 'README' }));
     expect(await screen.findByRole('alert')).toHaveTextContent(/unavailable or empty/i);
   });
 

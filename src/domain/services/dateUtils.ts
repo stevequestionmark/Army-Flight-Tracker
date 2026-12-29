@@ -104,6 +104,17 @@ export function addMonthsToYearMonth(year: number, month: number, deltaMonths: n
   return { year: nextYear, month: nextMonth };
 }
 
+/**
+ * Adds whole calendar years to an ISO YYYY-MM-DD date without timezone conversion,
+ * clamping leap-day dates (e.g., 2024-02-29 + 1 year -> 2025-02-28).
+ */
+export function addCalendarYears(iso: string, deltaYears: number): string {
+  const { year, month, day } = parseIsoParts(iso);
+  const targetYear = year + deltaYears;
+  const clampedDay = Math.min(day, daysInMonth(targetYear, month));
+  return toIsoDate(targetYear, month, clampedDay);
+}
+
 export function daysBetween(startIso: string, endIso: string): number {
   return Math.round((isoToUtcMs(endIso) - isoToUtcMs(startIso)) / MS_PER_DAY);
 }

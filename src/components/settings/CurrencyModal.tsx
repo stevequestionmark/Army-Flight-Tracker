@@ -17,6 +17,7 @@ interface CurrencyModalProps {
   initial: CurrencyDefinition | null; // null => Add new custom currency
   customAircraftNames: readonly string[];
   iterationCounterNames: readonly string[];
+  defaultWarningDays?: number;
   onSave: (currency: CurrencyDefinition) => Promise<void>;
   onClose: () => void;
 }
@@ -25,6 +26,7 @@ export function CurrencyModal({
   initial,
   customAircraftNames,
   iterationCounterNames,
+  defaultWarningDays = 15,
   onSave,
   onClose,
 }: CurrencyModalProps) {
@@ -43,7 +45,7 @@ export function CurrencyModal({
     String(initial?.minimumIterations ?? 1)
   );
   const [warningDays, setWarningDays] = useState(
-    String(initial?.warningThresholdDays ?? 15)
+    String(initial?.warningThresholdDays ?? defaultWarningDays)
   );
   const [targetCondition, setTargetCondition] = useState<FlightConditionKey | ''>(
     initial?.targetCondition ?? ''

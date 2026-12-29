@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import {
   ChevronDown,
   ChevronUp,
@@ -6,24 +6,20 @@ import {
   Plus,
   RotateCcw,
   Trash2,
-  Upload,
 } from 'lucide-react';
 import {
   evaluateAdminStatus,
-  MONTH_NAMES,
   type AdminRequirementItem,
   type OAATSChecklistItem,
   type OAATSMonthModule,
 } from '../../domain/models/academics';
 import { formatMilitaryDate } from '../../domain/services/dateUtils';
-import type { OAATSImportPreview } from '../../importexport/oaatsImporter';
 import {
   deleteAdminRequirement,
   resetAdminRequirement,
   saveAdminRequirement,
 } from '../../repositories/academicsRepository';
 import {
-  replaceAllOAATSDefinitions,
   resetAllOAATSCheckboxes,
   saveOAATSMonthItems,
   toggleOAATSItem,
@@ -559,81 +555,23 @@ function OAATSMonthCard({
 export function OaatsTab({ modules }: { modules: readonly OAATSMonthModule[] }) {
   const [editingModule, setEditingModule] = useState<OAATSMonthModule | null>(null);
   const [showResetConfirm, setShowResetConfirm] = useState(false);
-  const [importPreview, setImportPreview] = useState<OAATSImportPreview | null>(null);
-  const [importError, setImportError] = useState<string | null>(null);
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
-
-  const handleImportFile = async (file: File) => {
-    setImportError(null);
-    try {
-      const buf = await file.arrayBuffer();
-      const lower = file.name.toLowerCase();
-      const { parseOaatsExcel, parseOaatsPdf } = await import('../../importexport/oaatsImporter');
-      const preview =
-        lower.endsWith('.xlsx') || lower.endsWith('.xlsm') || lower.endsWith('.xls')
-          ? parseOaatsExcel(buf)
-          : await parseOaatsPdf(buf);
-
-      if (preview.items.length === 0) {
-        setImportError(
-          'Could not extract any OAATS monthly classes from the selected file. Ensure it includes Month and Class columns/headings.'
-        );
-        return;
-      }
-      setImportPreview(preview);
-    } catch (err) {
-      setImportError(err instanceof Error ? err.message : 'Failed to parse OAATS file.');
-    }
-  };
 
   return (
     <div className="p-4 space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="flex items-center justify-between gap-2">
         <div>
-          <h2 className="text-base font-bold">OAATS Fiscal Year Checklist</h2>
-          <p className="text-xs text-[var(--text-secondary)]">
-            Army FY: October through September (manual reset only)
-          </p>
+          <h2 className="text-base font-bold">OAATS Checklist</h2>
+          <p className="text-xs text-[var(--text-secondary)]">Fiscal Year</p>
         </div>
 
-        <div className="flex items-center gap-2">
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept=".xlsx,.xlsm,.pdf"
-            className="hidden"
-            onChange={(e) => {
-              const file = e.target.files?.[0];
-              if (file) void handleImportFile(file);
-              e.target.value = '';
-            }}
-          />
-          <button
-            type="button"
-            onClick={() => fileInputRef.current?.click()}
-            className="btn-secondary text-xs px-3 py-1.5"
-          >
-            <Upload className="h-3.5 w-3.5" />
-            Import
-          </button>
-          <button
-            type="button"
-            onClick={() => setShowResetConfirm(true)}
-            className="btn-secondary text-xs px-3 py-1.5"
-          >
-            Reset All
-          </button>
-        </div>
-      </div>
-
-      {importError && (
-        <div
-          role="alert"
-          className="rounded-lg bg-[var(--status-red-bg)] text-[var(--status-red)] px-3 py-2 text-xs font-semibold"
+        <button
+          type="button"
+          onClick={() => setShowResetConfirm(true)}
+          className="btn-secondary text-xs px-3 py-1.5"
         >
-          {importError}
-        </div>
-      )}
+          Reset All
+        </button>
+      </div>
 
       <div className="space-y-2">
         {modules.map((mod) => (
@@ -661,71 +599,6 @@ export function OaatsTab({ modules }: { modules: readonly OAATSMonthModule[] }) 
         }}
         onCancel={() => setShowResetConfirm(false)}
       />
-
-      {/* OAATS Import Preview & Replace Confirmation */}
-      <Modal
-        isOpen={importPreview !== null}
-        title="Confirm OAATS Checklist Replacement"
-        onClose={() => setImportPreview(null)}
-        footer={
-          <div className="flex justify-end gap-2">
-            <button
-              type="button"
-              onClick={() => setImportPreview(null)}
-              className="btn-secondary"
-            >
-              Cancel
-            </button>
-            <button
-              type="button"
-              onClick={async () => {
-                if (importPreview) {
-                  await replaceAllOAATSDefinitions(importPreview.items);
-                }
-                setImportPreview(null);
-              }}
-              className="btn-danger"
-            >
-              Replace Checklist
-            </button>
-          </div>
-        }
-      >
-        {importPreview && (
-          <div className="space-y-3 text-sm">
-            <div className="rounded-lg bg-[var(--status-yellow-bg)] text-[var(--status-yellow)] p-3 text-xs font-semibold">
-              Warning: Importing will replace all existing OAATS checklist definitions and clear current checkbox completion state.
-            </div>
-            <div className="rounded-lg bg-[var(--bg-card-subtle)] p-3 text-xs space-y-1">
-              <div className="font-bold text-sm text-[var(--text-primary)]">
-                {importPreview.items.length} classes extracted across {importPreview.monthsCovered.length} month(s)
-              </div>
-              <div className="text-[var(--text-secondary)]">
-                Months: {importPreview.monthsCovered.map((m) => MONTH_NAMES[m].slice(0, 3)).join(', ')}
-              </div>
-            </div>
-            <div className="max-h-48 overflow-y-auto space-y-1 border border-[var(--border-subtle)] rounded-lg p-2.5 text-xs">
-              {importPreview.items.slice(0, 16).map((item, idx) => (
-                <div key={idx} className="flex justify-between gap-2">
-                  <span className="font-semibold text-[var(--text-primary)] truncate">
-                    {MONTH_NAMES[item.monthValue].slice(0, 3)}: {item.label}
-                  </span>
-                  {item.tabDescription && (
-                    <span className="text-[var(--text-secondary)] truncate">
-                      ({item.tabDescription})
-                    </span>
-                  )}
-                </div>
-              ))}
-              {importPreview.items.length > 16 && (
-                <div className="text-[var(--text-secondary)] italic pt-1">
-                  ...and {importPreview.items.length - 16} more items
-                </div>
-              )}
-            </div>
-          </div>
-        )}
-      </Modal>
     </div>
   );
 }

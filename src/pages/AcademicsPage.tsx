@@ -75,7 +75,11 @@ export function AcademicsPage() {
 
       {activeIndex === 0 && <ApartTab items={data.apartItems} />}
       {activeIndex === 1 && (
-        <AnnualTab items={data.annualItems} cbatoState={data.cbatoState} />
+        <AnnualTab
+          items={data.annualItems}
+          cbatoState={data.cbatoState}
+          warningThresholdDays={data.warningThresholdDays}
+        />
       )}
       {activeIndex === 2 && <AdminTab items={data.adminRequirements} />}
       {activeIndex === 3 && <OaatsTab modules={data.oaatsModules} />}

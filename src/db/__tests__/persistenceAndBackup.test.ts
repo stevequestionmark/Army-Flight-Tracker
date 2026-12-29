@@ -22,6 +22,7 @@ import {
 } from '../../importexport/jsonBackupService';
 import {
   resetAcademicCategory,
+  saveCBATOEntries,
   toggleCBATOCheckbox,
 } from '../../repositories/academicsRepository';
 import {
@@ -38,7 +39,11 @@ import {
   insertFlightsAndVerify,
   saveFlight,
 } from '../../repositories/flightRepository';
-import { changeDefaultAircraft } from '../../repositories/settingsRepository';
+import {
+  changeDefaultAircraft,
+  getRequirementSettings,
+  updateRequirementSettings,
+} from '../../repositories/settingsRepository';
 
 let testDb: FlightTrackerDatabase;
 let dbSeq = 0;
@@ -193,6 +198,50 @@ describe('Dexie Persistence, Seeding, Migrations, CSV & JSON Backup', () => {
     const cbatoItems = await testDb.cbatoItems.toArray();
     expect(cbatoRecord?.completionDate).toBeNull();
     expect(cbatoItems.every((i) => !i.isChecked)).toBe(true);
+
+    // Edit CBAT-O entries: add a new item, delete an existing item, preserve checked states
+    await saveCBATOEntries(
+      [
+        { label: 'AVR-2B', isChecked: true },
+        { label: 'CMWS Gen 3', isChecked: true },
+        { label: 'CIRCM Overview', isChecked: false },
+      ],
+      null,
+      'Custom CBAT-O list',
+      '2026-10-27',
+      testDb
+    );
+    const updatedCbato = await testDb.cbatoItems.orderBy('id').toArray();
+    expect(updatedCbato.map((c) => c.label)).toEqual(['AVR-2B', 'CMWS Gen 3', 'CIRCM Overview']);
+    expect(updatedCbato.map((c) => c.isChecked)).toEqual([true, true, false]);
+
+    // Deleting the remaining unchecked item auto-populates completion date
+    await saveCBATOEntries(
+      [
+        { label: 'AVR-2B', isChecked: true },
+        { label: 'CMWS Gen 3', isChecked: true },
+      ],
+      null,
+      'All remaining checked',
+      '2026-10-28',
+      testDb
+    );
+    cbatoRecord = await testDb.academicItems.get('ANNUAL_CBAT_O');
+    expect(cbatoRecord?.completionDate).toBe('2026-10-28');
+  });
+
+  it('syncs Settings warningThresholdDays across all flight currencies and new iteration counters', async () => {
+    const reqs = await getRequirementSettings(testDb);
+    await updateRequirementSettings({ ...reqs, warningThresholdDays: 25 }, testDb);
+
+    const currencies = await testDb.currencyDefinitions.toArray();
+    expect(currencies.length).toBeGreaterThan(0);
+    expect(currencies.every((c) => c.warningThresholdDays === 25)).toBe(true);
+
+    // Newly added iteration counter inherits the configured warningThresholdDays
+    await addIterationCounter('Sling', testDb);
+    const slingCurr = (await testDb.currencyDefinitions.toArray()).find((c) => c.name === 'Sling');
+    expect(slingCurr?.warningThresholdDays).toBe(25);
   });
 
   it('exports RFC 4180 CSV matching all 19 Android columns and properly escaping special chars', () => {

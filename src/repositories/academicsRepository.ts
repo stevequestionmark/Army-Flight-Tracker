@@ -111,6 +111,53 @@ export async function updateCBATOMetadata(
   });
 }
 
+/**
+ * Atomically replaces CBAT-O checklist entries (supporting add, rename, and delete)
+ * along with completion date and remarks.
+ * Preserves checked state for retained items and auto-populates today's date if
+ * completionDate is null and all saved items are checked.
+ */
+export async function saveCBATOEntries(
+  entries: Array<{ label: string; isChecked: boolean }>,
+  completionDate: string | null,
+  remarks: string,
+  currentDate: string = todayIsoDate(),
+  database: FlightTrackerDatabase = defaultDb
+): Promise<void> {
+  const cleaned = entries
+    .map((entry) => ({
+      label: entry.label.trim(),
+      isChecked: entry.isChecked,
+    }))
+    .filter((entry) => entry.label.length > 0);
+
+  await database.transaction('rw', [database.cbatoItems, database.academicItems], async () => {
+    await database.cbatoItems.clear();
+    if (cleaned.length > 0) {
+      await database.cbatoItems.bulkPut(
+        cleaned.map((entry, idx) => ({
+          id: idx + 1,
+          label: entry.label,
+          isChecked: entry.isChecked,
+        }))
+      );
+    }
+
+    const allChecked = cleaned.length > 0 && cleaned.every((i) => i.isChecked);
+    const nextDate =
+      completionDate === null && allChecked ? currentDate : completionDate;
+
+    const existing = await database.academicItems.get('ANNUAL_CBAT_O');
+    await database.academicItems.put({
+      id: 'ANNUAL_CBAT_O',
+      category: 'ANNUAL_ACADEMICS',
+      title: existing?.title ?? 'CBAT-O',
+      completionDate: nextDate,
+      remarks: remarks.trim(),
+    });
+  });
+}
+
 export async function resetCBATO(database: FlightTrackerDatabase = defaultDb): Promise<void> {
   await database.transaction('rw', [database.cbatoItems, database.academicItems], async () => {
     const items = await database.cbatoItems.toArray();

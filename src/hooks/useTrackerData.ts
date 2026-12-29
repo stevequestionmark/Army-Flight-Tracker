@@ -143,11 +143,13 @@ export function useAcademicsData(): {
   cbatoState: CBATOState;
   adminRequirements: AdminRequirementItem[];
   oaatsModules: OAATSMonthModule[];
+  warningThresholdDays: number;
 } {
   const academicItems = useLiveQuery(() => db.academicItems.toArray(), []);
   const cbatoItems = useLiveQuery(() => db.cbatoItems.orderBy('id').toArray(), []);
   const adminRequirements = useLiveQuery(() => db.adminRequirements.orderBy('id').toArray(), []);
   const oaatsItems = useLiveQuery(() => db.oaatsItems.toArray(), []);
+  const reqSettings = useRequirementSettings();
 
   return useMemo(() => {
     if (
@@ -163,6 +165,7 @@ export function useAcademicsData(): {
         cbatoState: buildCBATOState([], null, ''),
         adminRequirements: [],
         oaatsModules: [],
+        warningThresholdDays: reqSettings.warningThresholdDays,
       };
     }
 
@@ -181,8 +184,9 @@ export function useAcademicsData(): {
       ),
       adminRequirements,
       oaatsModules: buildOAATSModules(oaatsItems),
+      warningThresholdDays: reqSettings.warningThresholdDays,
     };
-  }, [academicItems, cbatoItems, adminRequirements, oaatsItems]);
+  }, [academicItems, cbatoItems, adminRequirements, oaatsItems, reqSettings.warningThresholdDays]);
 }
 
 /**
