@@ -17,7 +17,7 @@ export interface CBATOChecklistItem {
   isChecked: boolean;
 }
 
-export type AnnualAcademicBadgeLabel = 'COMPLETE' | 'COMING DUE' | 'EXPIRED' | 'INCOMPLETE';
+export type AnnualAcademicBadgeLabel = 'COMPLETE' | 'WARNING' | 'EXPIRED' | 'INCOMPLETE';
 
 export interface AnnualAcademicEvaluation {
   status: CurrencyStatus;
@@ -31,7 +31,7 @@ export interface AnnualAcademicEvaluation {
  * expiration period using the configured warning threshold in days.
  * - No completion date -> EXPIRED status color with INCOMPLETE label.
  * - Days remaining < 0 -> EXPIRED (red).
- * - 0 <= days remaining <= warningThresholdDays -> WARNING / COMING DUE (yellow).
+ * - 0 <= days remaining <= warningThresholdDays -> WARNING (yellow).
  * - Days remaining > warningThresholdDays -> CURRENT / COMPLETE (green).
  */
 export function evaluateAnnualAcademicStatus(
@@ -64,7 +64,7 @@ export function evaluateAnnualAcademicStatus(
   if (daysRemaining <= safeWarn) {
     return {
       status: 'WARNING',
-      label: 'COMING DUE',
+      label: 'WARNING',
       expirationDate,
       daysRemaining,
     };

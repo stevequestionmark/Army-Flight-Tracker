@@ -17,7 +17,7 @@ describe('Annual Academics 1-Year Expiration & Warning Threshold', () => {
     expect(result.daysRemaining).toBeNull();
   });
 
-  it('evaluates COMPLETE (green), COMING DUE (yellow), and EXPIRED (red) using Settings warning days', () => {
+  it('evaluates COMPLETE (green), WARNING (yellow), and EXPIRED (red) using Settings warning days', () => {
     // Completed 2026-01-15 -> expires 2027-01-15
     const complete = evaluateAnnualAcademicStatus('2026-01-15', 15, '2026-12-30'); // 16 days remaining
     expect(complete.status).toBe('CURRENT');
@@ -25,16 +25,16 @@ describe('Annual Academics 1-Year Expiration & Warning Threshold', () => {
     expect(complete.expirationDate).toBe('2027-01-15');
     expect(complete.daysRemaining).toBe(16);
 
-    // At warning boundary (15 days remaining) -> COMING DUE
-    const comingDueBoundary = evaluateAnnualAcademicStatus('2026-01-15', 15, '2026-12-31');
-    expect(comingDueBoundary.status).toBe('WARNING');
-    expect(comingDueBoundary.label).toBe('COMING DUE');
-    expect(comingDueBoundary.daysRemaining).toBe(15);
+    // At warning boundary (15 days remaining) -> WARNING
+    const warningBoundary = evaluateAnnualAcademicStatus('2026-01-15', 15, '2026-12-31');
+    expect(warningBoundary.status).toBe('WARNING');
+    expect(warningBoundary.label).toBe('WARNING');
+    expect(warningBoundary.daysRemaining).toBe(15);
 
-    // On exact expiration day (0 days remaining) -> COMING DUE
+    // On exact expiration day (0 days remaining) -> WARNING
     const dueToday = evaluateAnnualAcademicStatus('2026-01-15', 15, '2027-01-15');
     expect(dueToday.status).toBe('WARNING');
-    expect(dueToday.label).toBe('COMING DUE');
+    expect(dueToday.label).toBe('WARNING');
     expect(dueToday.daysRemaining).toBe(0);
 
     // Day after 1-year expiration (-1 days remaining) -> EXPIRED
@@ -43,10 +43,10 @@ describe('Annual Academics 1-Year Expiration & Warning Threshold', () => {
     expect(expired.label).toBe('EXPIRED');
     expect(expired.daysRemaining).toBe(-1);
 
-    // Raising warning threshold to 30 days flips 16 days remaining from COMPLETE to COMING DUE
+    // Raising warning threshold to 30 days flips 16 days remaining from COMPLETE to WARNING
     const raisedWarning = evaluateAnnualAcademicStatus('2026-01-15', 30, '2026-12-30');
     expect(raisedWarning.status).toBe('WARNING');
-    expect(raisedWarning.label).toBe('COMING DUE');
+    expect(raisedWarning.label).toBe('WARNING');
 
     // Setting warning threshold to 0 days keeps 1 day remaining as COMPLETE
     const zeroWarning = evaluateAnnualAcademicStatus('2026-01-15', 0, '2027-01-14');

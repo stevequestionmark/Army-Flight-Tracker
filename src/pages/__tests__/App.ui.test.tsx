@@ -693,7 +693,7 @@ describe('Army Aviation Flight Tracker PWA UI Flows', () => {
 
     // Seed Annual Academics:
     // - CBRN Flight completed today -> COMPLETE
-    // - ACT-E completed 345 days ago (~20 days until 1-year expiration) -> COMPLETE at 15d warning, COMING DUE at 25d warning
+    // - ACT-E completed 345 days ago (~20 days until 1-year expiration) -> COMPLETE at 15d warning, WARNING at 25d warning
     // - HIRTA completed 400 days ago -> EXPIRED
     await db.academicItems.put({
       id: 'ANNUAL_CBRN_FLIGHT',
@@ -732,7 +732,7 @@ describe('Army Aviation Flight Tracker PWA UI Flows', () => {
     await user.click(await screen.findByRole('tab', { name: 'Annual' }));
     expect(screen.getAllByText('COMPLETE')).toHaveLength(2);
     expect(screen.getByText('EXPIRED')).toBeInTheDocument();
-    expect(screen.queryByText('COMING DUE')).not.toBeInTheDocument();
+    expect(screen.queryByText('WARNING')).not.toBeInTheDocument();
 
     // Edit CBAT-O entries: add a custom item and remove an existing one
     await user.click(screen.getByText('CBAT-O Checklist'));
@@ -768,10 +768,10 @@ describe('Army Aviation Flight Tracker PWA UI Flows', () => {
       expect(within(updatedCurrencies).getAllByText('WARNING')).toHaveLength(2);
     });
 
-    // Annual Academics (ACT-E ~20d remaining <= 25d warning) immediately switches to COMING DUE
+    // Annual Academics (ACT-E ~20d remaining <= 25d warning) immediately switches to WARNING
     await user.click(screen.getAllByRole('button', { name: 'Academics' })[0]);
     await user.click(await screen.findByRole('tab', { name: 'Annual' }));
-    expect(screen.getByText('COMING DUE')).toBeInTheDocument();
+    expect(screen.getByText('WARNING')).toBeInTheDocument();
     expect(screen.getAllByText('COMPLETE')).toHaveLength(1);
     expect(screen.getByText('EXPIRED')).toBeInTheDocument();
 
