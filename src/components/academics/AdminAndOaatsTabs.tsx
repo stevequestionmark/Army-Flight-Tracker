@@ -532,7 +532,7 @@ function OAATSMonthCard({
                   </div>
                   {item.tabDescription && (
                     <div className="text-xs text-[var(--text-secondary)] leading-snug">
-                      ({item.tabDescription})
+                      {item.tabDescription}
                     </div>
                   )}
                 </div>

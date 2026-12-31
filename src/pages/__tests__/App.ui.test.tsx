@@ -307,6 +307,8 @@ describe('Army Aviation Flight Tracker PWA UI Flows', () => {
     // Switch to OAATS tab, expand OCTOBER, and add a new class via Edit Entries modal
     await user.click(screen.getByRole('tab', { name: 'OAATS' }));
     await user.click(screen.getByText('OCTOBER'));
+    expect(screen.getByText('Safety-29 CFR & 1910')).toBeInTheDocument();
+    expect(screen.queryByText('(Safety-29 CFR & 1910)')).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /Edit Entries/i }));
     expect(screen.getByRole('heading', { name: 'Edit OCTOBER Entries' })).toBeInTheDocument();
 
