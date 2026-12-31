@@ -63,19 +63,39 @@ export async function saveOAATSMonthItems(
  * Resets checkbox completion state per specification.
  */
 export async function replaceAllOAATSDefinitions(
-  newItems: ReadonlyArray<Omit<OAATSChecklistItem, 'id' | 'isChecked'>>,
+  newItems: ReadonlyArray<
+    Omit<OAATSChecklistItem, 'id' | 'isChecked'> & { isChecked?: boolean }
+  >,
   database: FlightTrackerDatabase = defaultDb
 ): Promise<void> {
   await database.transaction('rw', database.oaatsItems, async () => {
     await database.oaatsItems.clear();
-    const normalized = newItems.map((item) => ({
-      monthValue: item.monthValue,
-      sortOrder: item.sortOrder,
-      label: item.label.trim(),
-      tabDescription: item.tabDescription.trim(),
-      isChecked: false,
-    }));
-    await database.oaatsItems.bulkAdd(normalized);
+    const seen = new Set<string>();
+    const sortCounters = new Map<number, number>();
+    const normalized: Omit<OAATSChecklistItem, 'id'>[] = [];
+
+    for (const item of newItems) {
+      const label = item.label.trim();
+      if (!label) continue;
+      const key = `${item.monthValue}::${label.toLowerCase()}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+
+      const sortOrder = sortCounters.get(item.monthValue) ?? 0;
+      sortCounters.set(item.monthValue, sortOrder + 1);
+
+      normalized.push({
+        monthValue: item.monthValue,
+        sortOrder,
+        label,
+        tabDescription: item.tabDescription.trim(),
+        isChecked: Boolean(item.isChecked),
+      });
+    }
+
+    if (normalized.length > 0) {
+      await database.oaatsItems.bulkAdd(normalized);
+    }
   });
 }
 

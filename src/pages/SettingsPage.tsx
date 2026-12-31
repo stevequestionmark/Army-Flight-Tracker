@@ -91,6 +91,7 @@ import { CurrencyModal } from '../components/settings/CurrencyModal';
 import {
   BackupRestoreConfirmModal,
   FlightImportVerificationModal,
+  OaatsImportReviewModal,
   SheetSelectionModal,
 } from '../components/settings/ImportAndBackupModals';
 import { AboutSection } from '../components/settings/AboutSection';
@@ -360,6 +361,7 @@ export function SettingsPage() {
 
   const handleOaatsImportFile = async (file: File) => {
     setStatusBanner(null);
+    setImportProgress({ stage: 'reading', message: `Reading ${file.name}...` });
     try {
       const buf = await file.arrayBuffer();
       const lower = file.name.toLowerCase();
@@ -367,12 +369,14 @@ export function SettingsPage() {
       const preview =
         lower.endsWith('.xlsx') || lower.endsWith('.xlsm') || lower.endsWith('.xls')
           ? parseOaatsExcel(buf)
-          : await parseOaatsPdf(buf);
+          : await parseOaatsPdf(buf, setImportProgress);
 
       if (preview.items.length === 0) {
         setStatusBanner({
           type: 'error',
-          text: 'No OAATS monthly classes could be extracted from the file.',
+          text:
+            preview.warnings[0] ??
+            'No OAATS monthly classes could be extracted from the file.',
         });
         return;
       }
@@ -382,6 +386,8 @@ export function SettingsPage() {
         type: 'error',
         text: `OAATS import failed: ${err instanceof Error ? err.message : 'Unknown error'}`,
       });
+    } finally {
+      setImportProgress(null);
     }
   };
 
@@ -1092,6 +1098,7 @@ export function SettingsPage() {
           <button
             type="button"
             onClick={() => oaatsImportRef.current?.click()}
+            disabled={importProgress !== null}
             className="btn-secondary"
           >
             <Upload className="h-4 w-4" />
@@ -1455,50 +1462,20 @@ export function SettingsPage() {
       )}
 
       {/* OAATS Import Preview & Replacement Confirmation */}
-      <Modal
-        isOpen={oaatsPreview !== null}
-        title="Confirm OAATS Checklist Replacement"
-        onClose={() => setOaatsPreview(null)}
-        maxWidthClass="max-w-md"
-        footer={
-          <div className="flex justify-end gap-2">
-            <button
-              type="button"
-              onClick={() => setOaatsPreview(null)}
-              className="btn-secondary"
-            >
-              Cancel
-            </button>
-            <button
-              type="button"
-              onClick={async () => {
-                if (oaatsPreview) {
-                  await replaceAllOAATSDefinitions(oaatsPreview.items);
-                  setStatusBanner({
-                    type: 'success',
-                    text: `Replaced OAATS checklist with ${oaatsPreview.items.length} classes.`,
-                  });
-                }
-                setOaatsPreview(null);
-              }}
-              className="btn-danger"
-            >
-              Replace Checklist
-            </button>
-          </div>
-        }
-      >
-        {oaatsPreview && (
-          <div className="space-y-2.5 text-xs">
-            <div className="rounded-lg bg-[var(--status-yellow-bg)] text-[var(--status-yellow)] p-3 font-semibold">
-              Importing will replace all existing OAATS definitions and clear current checkbox state.
-            </div>
-            <div className="font-bold text-sm text-[var(--text-primary)]">
-              {oaatsPreview.items.length} classes across {oaatsPreview.monthsCovered.length} month(s)
-            </div>
-          </div>
-        )}
-      </Modal>
+      {oaatsPreview && (
+        <OaatsImportReviewModal
+          preview={oaatsPreview}
+          onConfirm={async () => {
+            await replaceAllOAATSDefinitions(oaatsPreview.items);
+            setStatusBanner({
+              type: 'success',
+              text: `Replaced OAATS checklist with ${oaatsPreview.items.length} classes across ${oaatsPreview.monthsCovered.length} month(s).`,
+            });
+            setOaatsPreview(null);
+          }}
+          onCancel={() => setOaatsPreview(null)}
+        />
+      )}
 
       {/* JSON Backup Restore Confirmation */}
       {backupPreview && (

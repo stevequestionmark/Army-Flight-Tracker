@@ -1,6 +1,10 @@
 import { useState } from 'react';
 import { AlertTriangle } from 'lucide-react';
 import {
+  FISCAL_YEAR_MONTHS,
+  MONTH_NAMES,
+} from '../../domain/models/academics';
+import {
   FLIGHT_CONDITIONS,
   formatHours,
   type SeatPosition,
@@ -9,6 +13,7 @@ import { formatMilitaryDate } from '../../domain/services/dateUtils';
 import type { ExcelHeaderMatch } from '../../importexport/excelFlightExtractor';
 import type { ImportVerificationSummary } from '../../importexport/flightImportModels';
 import type { ParsedBackupPreview } from '../../importexport/jsonBackupService';
+import type { OAATSImportPreview } from '../../importexport/oaatsImporter';
 import { Modal } from '../common/Modal';
 
 export function SheetSelectionModal({
@@ -322,6 +327,166 @@ export function BackupRestoreConfirmModal({
           {preview.warnings.slice(0, 6).map((w, i) => (
             <div key={i}>• {w}</div>
           ))}
+        </div>
+      )}
+    </Modal>
+  );
+}
+
+export function OaatsImportReviewModal({
+  preview,
+  onConfirm,
+  onCancel,
+}: {
+  preview: OAATSImportPreview;
+  onConfirm: () => Promise<void>;
+  onCancel: () => void;
+}) {
+  const [isImporting, setIsImporting] = useState(false);
+
+  const groupedByMonth = FISCAL_YEAR_MONTHS.map((monthValue) => ({
+    monthValue,
+    monthName: MONTH_NAMES[monthValue],
+    items: preview.items.filter((i) => i.monthValue === monthValue),
+  })).filter((g) => g.items.length > 0);
+
+  const sourceLabel =
+    preview.sourceFormat === 'PDF_OCR'
+      ? 'Offline OCR (Scanned/Image PDF)'
+      : preview.sourceFormat === 'PDF_DIGITAL'
+        ? 'Digital PDF'
+        : preview.sourceFormat === 'EXCEL'
+          ? 'Excel Workbook'
+          : null;
+
+  const layoutLabel =
+    preview.detectedLayout === 'CALENDAR_GRID'
+      ? 'Calendar Grid'
+      : preview.detectedLayout === 'TABLE'
+        ? 'Table'
+        : preview.detectedLayout === 'SEQUENTIAL'
+          ? 'List'
+          : null;
+
+  return (
+    <Modal
+      isOpen
+      title="Confirm OAATS Checklist Replacement"
+      onClose={onCancel}
+      maxWidthClass="max-w-xl"
+      footer={
+        <div className="flex justify-end gap-2">
+          <button type="button" onClick={onCancel} className="btn-secondary">
+            Cancel
+          </button>
+          <button
+            type="button"
+            disabled={preview.items.length === 0 || isImporting}
+            onClick={async () => {
+              setIsImporting(true);
+              try {
+                await onConfirm();
+              } finally {
+                setIsImporting(false);
+              }
+            }}
+            className="btn-danger"
+          >
+            {isImporting ? 'Replacing...' : 'Replace Checklist'}
+          </button>
+        </div>
+      }
+    >
+      <div className="rounded-lg bg-[var(--status-yellow-bg)] text-[var(--status-yellow)] p-3 text-xs font-semibold">
+        Importing will replace all existing OAATS definitions and reset current checkbox state (unless completion dates were imported).
+      </div>
+
+      {/* Summary Banner */}
+      <div className="rounded-xl bg-[var(--accent-container)] text-[var(--accent-on-container)] p-3.5 space-y-1">
+        <div className="text-sm font-extrabold">
+          {preview.items.length} {preview.items.length === 1 ? 'class' : 'classes'} across{' '}
+          {preview.monthsCovered.length} month(s)
+        </div>
+        {(sourceLabel || layoutLabel) && (
+          <div className="text-xs opacity-90">
+            {[
+              sourceLabel,
+              layoutLabel ? `Layout: ${layoutLabel}` : null,
+              preview.appliedRotations && preview.appliedRotations.length > 0
+                ? `Auto-rotated ${preview.appliedRotations[0]}°`
+                : null,
+            ]
+              .filter(Boolean)
+              .join(' · ')}
+          </div>
+        )}
+      </div>
+
+      {/* Warnings & Partial-Field Info */}
+      {preview.warnings.length > 0 && (
+        <div className="rounded-xl bg-[var(--status-yellow-bg)] text-[var(--status-yellow)] p-3 text-xs space-y-1">
+          <div className="font-bold flex items-center gap-1.5">
+            <AlertTriangle className="h-4 w-4 shrink-0" />
+            Import Notes
+          </div>
+          {preview.warnings.map((w, i) => (
+            <div key={i}>• {w}</div>
+          ))}
+        </div>
+      )}
+
+      {/* Flagged / Unassigned Entries for Review */}
+      {preview.flaggedItems && preview.flaggedItems.length > 0 && (
+        <div className="rounded-xl bg-[var(--status-red-bg)] text-[var(--status-red)] p-3 text-xs space-y-1">
+          <div className="font-bold">
+            Flagged Entries Requiring Manual Review ({preview.flaggedItems.length}):
+          </div>
+          <div className="max-h-28 overflow-y-auto space-y-1">
+            {preview.flaggedItems.slice(0, 15).map((f, i) => (
+              <div key={i}>
+                • <span className="font-semibold">{f.text}</span> — {f.reason}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Month-by-Month Course Preview */}
+      {groupedByMonth.length > 0 && (
+        <div className="space-y-2">
+          <div className="text-xs font-bold text-[var(--text-secondary)]">
+            Parsed Courses Preview (Review Before Replacing)
+          </div>
+          <div className="max-h-64 overflow-y-auto space-y-2 pr-1">
+            {groupedByMonth.map((group) => (
+              <div
+                key={group.monthValue}
+                className="rounded-xl bg-[var(--bg-card-subtle)] p-2.5 space-y-1"
+              >
+                <div className="text-[11px] font-extrabold uppercase tracking-wider text-[var(--accent-primary)]">
+                  {group.monthName} ({group.items.length})
+                </div>
+                <ul className="space-y-1">
+                  {group.items.map((item, idx) => (
+                    <li
+                      key={`${group.monthValue}-${idx}-${item.label}`}
+                      className="text-xs flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5"
+                    >
+                      <span className="font-semibold text-[var(--text-primary)]">
+                        {item.label}
+                      </span>
+                      <span className="text-[11px] text-[var(--text-secondary)]">
+                        {item.tabDescription ? item.tabDescription : 'No Tab'}
+                        {item.completionDate
+                          ? ` · Completed ${formatMilitaryDate(item.completionDate)}`
+                          : ''}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </div>
         </div>
       )}
     </Modal>

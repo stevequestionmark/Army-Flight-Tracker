@@ -65,7 +65,7 @@ Open **https://army-flight-tracker.stevequestionmark.workers.dev** in your brows
 2. Click the **Install** icon in the address bar (or open the browser menu → **Install page as app**).
 
 ### Sharing With Another Aviator
-Open **Settings → Share App** and tap **Share App** to display a scannable QR code or copy the website address.
+Open **Settings → About** and tap **Share App** to display a scannable QR code or copy the website address.
 
 ---
 
@@ -77,7 +77,7 @@ Go to **Settings → Data Management & Backups** to import existing records dire
 - **Excel Spreadsheets:** Supports `.xlsx` and `.xlsm` workbooks (read safely without running macros) and lets you pick the worksheet if multiple sheets match.
 - **Smart Grouping:** Matching rows with the same **Date, Aircraft, Duty, and Mission** are combined automatically into a single flight record, while different missions or duties on the same day remain separate.
 - **Review Before Saving:** Every import displays a clear verification summary before saving. For imported AH-64 records, you can assign Front Seat or Back Seat before confirming.
-- **OAATS Import:** Import a custom OAATS syllabus from an Excel or PDF file under **Academics → OAATS** or **Settings**.
+- **OAATS Import:** Import a custom OAATS syllabus from an Excel or PDF file under **Settings → Data Management & Backups**.
 
 ---
 
